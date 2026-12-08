@@ -2,7 +2,7 @@
 'use strict';
 /* ---------- storage ---------- */
 var KEY='detaildesk.v1';
-function blank(){return {me:{name:'',hq:'',awake:false},doctors:[],chemists:[],patches:[],plans:{},visits:[],cvisits:[],tracks:{},days:{},prodx:[],active:null};}
+function blank(){return {me:{name:'',hq:'',awake:false},doctors:[],chemists:[],patches:[],plans:{},visits:[],cvisits:[],tracks:{},days:{},prodx:[],active:null,appts:{}};}
 var S=(function(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object'){var b=blank();for(var k in s)b[k]=s[k];return b;}}catch(e){}return blank();})();
 var saveT=null;
 function save(now){clearTimeout(saveT);var f=function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Storage is full. Export a backup in Settings and clear old routes.');}};if(now)f();else saveT=setTimeout(f,150);}
@@ -45,6 +45,29 @@ function dueIn(d){var st=docStats(d.id);if(!st.last)return -1;var f=+d.freq||fre
 function freqOf(c){return c==='A'?7:c==='B'?15:30;}
 function thumb(p,big){if(p.img)return p.img;if(p.pages&&p.pages.length)return (big?'va/':'vt/')+pad(p.pages[0])+'.jpg';return '';}
 function planOf(date){return S.plans[date]||null;}
+var DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WK=[1,2,3,4,5,6,0],NTH=[['1','1st'],['2','2nd'],['3','3rd'],['4','4th'],['L','Last']];
+var VIAS=['Doctor himself','Hospital / clinic reception','Medical store','Assistant / compounder','Phone call'];
+function t12(s){if(!s)return '';var p=s.split(':'),h=+p[0],mi=p[1]||'00';return (h%12||12)+(mi!=='00'?':'+mi:'')+' '+(h<12?'am':'pm');}
+function hmNow(){var n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes());}
+function hmMin(s){var p=(s||'0:0').split(':');return (+p[0])*60+(+p[1]);}
+function hasSched(d){return !!(d&&d.sched&&d.sched.days&&d.sched.days.length);}
+function meetsOn(d,ds){if(!hasSched(d))return null;var s=d.sched,dt=pdate(ds),wd=dt.getDay();if(s.days.indexOf(wd)<0)return false;
+  if(s.mode==='nth'){var n=Math.ceil(dt.getDate()/7),last=dt.getDate()+7>new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();return (s.nth||[]).some(function(x){return x==='L'?last:+x===n;});}
+  if(s.mode==='alt'){if(!s.start)return true;var w=Math.floor(Math.round((dt-pdate(s.start))/864e5)/7);return ((w%2)+2)%2===0;}
+  return true;}
+function metInMonth(d,ds){var m=ds.slice(0,7);return S.visits.some(function(v){return v.doc===d.id&&v.tout&&v.date.slice(0,7)===m&&v.date!==ds;});}
+function schedTime(d){var s=d.sched;return s&&s.from?t12(s.from)+(s.to?'–'+t12(s.to):''):'';}
+function schedText(d){if(!hasSched(d))return d&&d.best?'best '+d.best:(d&&d.sched&&d.sched.from?schedTime(d):'');var s=d.sched,days=WK.filter(function(w){return s.days.indexOf(w)>=0;}).map(function(w){return DAYN[w];}).join(', ');
+  var pat=s.mode==='nth'?NTH.filter(function(x){return (s.nth||[]).indexOf(x[0])>=0;}).map(function(x){return x[1];}).join(' & ')+' ':s.mode==='alt'?'Alternate ':'';
+  var tail=s.mode==='month'?' (once a month)':'';return [pat+days+tail,schedTime(d)].filter(Boolean).join(' · ');}
+function nextMeets(d,n){var out=[],ds=today(),seenM={};for(var i=0;i<200&&out.length<n;i++){if(meetsOn(d,ds)===true){var mk=ds.slice(0,7);if(d.sched.mode!=='month'||!seenM[mk]){out.push(ds);seenM[mk]=1;}}ds=addDays(ds,1);}return out;}
+function apptsFor(ds){var out=[];[[ds,'same'],[addDays(ds,1),'before']].forEach(function(x){var p=planOf(x[0]);if(!p||!p.docs)return;
+  p.docs.forEach(function(id){var d=doc(id);if(d&&d.appt&&d.appt.need&&(d.appt.when||'same')===x[1])out.push({d:d,date:x[0],key:x[0]+'|'+id,rec:(S.appts||{})[x[0]+'|'+id]||null});});});
+  out.sort(function(a,b){return (a.d.appt.at||'99').localeCompare(b.d.appt.at||'99');});return out;}
+function apptVia(d){var a=d.appt||{},c=a.via==='Medical store'&&chem(a.chem);return (a.via||'Appointment')+(c?' – '+c.name:'');}
+function apptChip(d,ds){if(!d.appt||!d.appt.need)return '';var r=(S.appts||{})[ds+'|'+d.id];
+  if(r&&r.status==='taken')return ' · <b style="color:var(--teal)">Appt '+(r.slot?t12(r.slot):'taken')+'</b>';
+  if(r&&r.status==='no')return ' · <b style="color:var(--red)">No appointment</b>';return ' · <b style="color:var(--amber)">Appointment pending</b>';}
 function dayVisits(date){return S.visits.filter(function(v){return v.date===date;});}
 
 /* ---------- location ---------- */
@@ -124,12 +147,19 @@ function vToday(m){var d=dayView,isT=d===today(),pl=planOf(d),day=S.days[d]||{},
      (day.start?'Day started '+tm(day.start)+(day.end?' · ended '+tm(day.end)+' · field time '+dur(day.end-day.start):' · route tracking on'):'Start the day to record your route on the map')+'</div></div><span class="sp"></span>'+
      '<button class="btn s" id="editplan">'+(pl?'Edit plan':'Plan this day')+'</button>'+
      (isT?(day.on?'<button class="btn d" id="endday">End day</button>':'<button class="btn p" id="startday">'+(day.start?'Resume day':'Start day')+'</button>'):'')+'</div></div>';
+  var aps=apptsFor(d);
+  if(aps.length){var nowM=hmMin(hmNow());h+='<h2>Appointments to take</h2><div class="list" style="margin-bottom:18px">'+aps.map(function(a){var ap=a.d.appt,r=a.rec,c=ap.via==='Medical store'&&chem(ap.chem),place=c&&c.lat?c:(a.d.lat?a.d:null),late=isT&&!r&&ap.at&&hmMin(ap.at)<=nowM&&a.date===d||isT&&!r&&a.date!==d&&ap.at&&hmMin(ap.at)<=nowM;
+    var stx=r?(r.status==='taken'?'<span style="color:var(--teal);font-weight:700">✓ Taken'+(r.slot?' · slot '+t12(r.slot):'')+'</span>':'<span style="color:var(--red);font-weight:700">Not given</span>')+(r.note?' · '+esc(r.note):''):(late?'<span style="color:var(--red);font-weight:700">Time to take it now</span>':'Pending');
+    return '<div class="item" style="cursor:default'+(late?';border-color:var(--red)':r&&r.status==='taken'?';border-color:var(--teal)':'')+'"><div style="width:74px;flex:none;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap">'+(ap.at?t12(ap.at):'—')+'</div>'+
+      '<div style="flex:1"><div class="nm">'+esc(a.d.name)+' <span class="chip">'+(a.date===d?'call today':'call '+niceDate(a.date))+'</span></div><div class="meta">'+esc(apptVia(a.d))+(ap.who?' · '+esc(ap.who):'')+(ap.phone?' · '+esc(ap.phone):'')+'</div>'+(ap.note?'<div class="meta">'+esc(ap.note)+'</div>':'')+'<div class="meta">'+stx+'</div></div>'+
+      (ap.phone?'<a class="btn s" href="tel:'+esc(ap.phone.replace(/[^0-9+]/g,''))+'" data-stop>Call</a>':'')+(place?'<a class="btn s" href="'+navUrl(place)+'" target="_blank" rel="noopener" data-stop>Go</a>':'')+
+      (r?'<button class="btn s" data-aundo="'+a.key+'">Change</button>':'<button class="btn t s" data-aok="'+a.key+'">Taken</button><button class="btn s" data-ano="'+a.key+'">Not given</button>')+'</div>';}).join('')+'</div>';}
   h+='<div class="row" style="margin-bottom:10px"><h2 style="margin:0">Doctor calls</h2><span class="sp"></span><button class="btn s" id="adddoc">+ Unplanned call</button></div>';
   if(!all.length)h+='<div class="empty">No doctors planned for this day.<br>Tap <b>Plan this day</b> to pick a patch, or add an unplanned call.</div>';
   else h+='<div class="list">'+all.map(function(dc,i){var v=vs.filter(function(x){return x.doc===dc.id;}).sort(function(a,b){return b.tin-a.tin;})[0];
     var st=v?(v.tout?'done':'live'):'',due=dueIn(dc);
     return '<div class="item st-'+st+'" data-doc="'+dc.id+'"><div class="num">'+(i+1)+'</div><div style="flex:1"><div class="nm">'+esc(dc.name)+' <span class="chip">'+esc(dc.spec)+'</span>'+(dc.cls?' <span class="chip">'+esc(dc.cls)+'</span>':'')+'</div>'+
-      '<div class="meta">'+esc([dc.clinic,dc.area].filter(Boolean).join(' · '))+(dc.best?' · best '+esc(dc.best):'')+'</div>'+
+      '<div class="meta">'+esc([dc.clinic,dc.area].filter(Boolean).join(' · '))+(schedText(dc)?' · '+esc(schedText(dc)):'')+apptChip(dc,d)+'</div>'+
       (v&&v.tout?'<div class="meta">'+tm(v.tin)+'–'+tm(v.tout)+' · detailed '+v.prods.length+' product'+(v.prods.length===1?'':'s')+'</div>':'')+
       (!v&&due!==-1&&due<0?'<div class="meta" style="color:var(--red)">Overdue by '+(-due)+' days</div>':'')+'</div>'+
       (v&&v.tout?'<span class="dur" style="color:var(--teal)">'+dur(v.tout-v.tin)+'</span>':'')+
@@ -149,14 +179,25 @@ function vToday(m){var d=dayView,isT=d===today(),pl=planOf(d),day=S.days[d]||{},
   if($('#resume'))$('#resume').onclick=function(){visitPanel(S.active);};
   if($('#startday'))$('#startday').onclick=function(){var dd=S.days[d]||(S.days[d]={});if(!dd.start)dd.start=Date.now();dd.on=true;dd.end=null;save(true);startWatch();wake();toast('Day started. Keep DetailDesk open for an accurate route.');render();};
   if($('#endday'))$('#endday').onclick=function(){ask('End the day and stop route tracking?','End day',function(){var dd=S.days[d];dd.on=false;dd.end=Date.now();stopWatch();save(true);render();});};
-  m.onclick=function(e){var t=e.target.closest('[data-start],[data-open],[data-cvisit],[data-stop],[data-doc],[data-chem]');if(!t)return;
+  m.onclick=function(e){var t=e.target.closest('[data-start],[data-open],[data-cvisit],[data-stop],[data-doc],[data-chem],[data-aok],[data-ano],[data-aundo]');if(!t)return;
     if(t.hasAttribute('data-stop'))return;
+    if(t.hasAttribute('data-aok'))return apptDialog(t.getAttribute('data-aok'),'taken');
+    if(t.hasAttribute('data-ano'))return apptDialog(t.getAttribute('data-ano'),'no');
+    if(t.hasAttribute('data-aundo')){delete S.appts[t.getAttribute('data-aundo')];save();render();return;}
     if(t.hasAttribute('data-start'))return startVisit(t.getAttribute('data-start'));
     if(t.hasAttribute('data-open'))return visitPanel(t.getAttribute('data-open'));
     if(t.hasAttribute('data-cvisit')){var id=t.getAttribute('data-cvisit');getLoc(function(l){S.cvisits.push({id:uid(),chem:id,date:d,t:Date.now(),loc:l?[l.lat,l.lng]:null});var c=chem(id);if(c&&!c.lat&&l){c.lat=l.lat;c.lng=l.lng;}save();render();});return;}
     if(t.hasAttribute('data-doc'))return doctorPanel(t.getAttribute('data-doc'));
     if(t.hasAttribute('data-chem'))return chemPanel(t.getAttribute('data-chem'));};
 }
+function apptDialog(key,status){var w=document.createElement('div');w.className='dlg';var dc=doc(key.split('|')[1])||{name:''};
+  w.innerHTML='<div><h2>'+(status==='taken'?'Appointment taken':'Appointment not given')+'</h2><p class="sm mut" style="margin-top:0">'+esc(dc.name)+'</p>'+(status==='taken'?'<label class="f">Time slot given<input type="time" id="ad_slot"></label>':'')+'<label class="f" style="margin-top:10px">Note<input id="ad_note" placeholder="'+(status==='taken'?'e.g. token 14':'e.g. doctor on leave')+'"></label><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-x>Cancel</button><button class="btn p" data-ok>Save</button></div></div>';
+  document.body.appendChild(w);w.onclick=function(e){if(e.target===w||e.target.hasAttribute('data-x')){w.remove();return;}if(e.target.hasAttribute('data-ok')){S.appts=S.appts||{};S.appts[key]={status:status,slot:status==='taken'?$('#ad_slot',w).value:'',note:$('#ad_note',w).value.trim(),t:Date.now()};save(true);w.remove();if(cur==='today')rerender();}};}
+var reminded={};
+function apptTick(){var d=today(),nowM=hmMin(hmNow());apptsFor(d).forEach(function(a){var at=a.d.appt.at;if(!at||a.rec||reminded[a.key])return;var diff=nowM-hmMin(at);if(diff>=0&&diff<=30){reminded[a.key]=1;
+  var w=document.createElement('div');w.className='dlg';w.innerHTML='<div><h2>Time to take an appointment</h2><p style="margin:0 0 6px"><b>'+esc(a.d.name)+'</b> · '+(a.date===d?'call today':'call '+esc(niceDate(a.date)))+'</p><p class="sm" style="margin:0 0 14px">'+esc(apptVia(a.d))+(a.d.appt.who?' · '+esc(a.d.appt.who):'')+(a.d.appt.phone?' · '+esc(a.d.appt.phone):'')+(a.d.appt.note?'<br>'+esc(a.d.appt.note):'')+'</p><div class="row" style="justify-content:flex-end"><button class="btn p" data-x>OK</button></div></div>';
+  document.body.appendChild(w);w.onclick=function(e){if(e.target===w||e.target.hasAttribute('data-x')){w.remove();if(cur==='today')rerender();}};}});}
+setInterval(apptTick,30000);setTimeout(apptTick,3000);
 setInterval(function(){$$('[data-since]').forEach(function(el){el.textContent=clock(Date.now()-(+el.getAttribute('data-since')));});},1000);
 
 /* ---------- visits ---------- */
@@ -266,15 +307,22 @@ function patchPanel(id){var p=id?patch(id):{id:uid(),name:'',color:COLORS[S.patc
     {mount:function(b){$('#pcol').onclick=function(e){var t=e.target.closest('[data-c]');if(!t)return;p.color=t.getAttribute('data-c');$$('#pcol .chk').forEach(function(x){x.classList.toggle('on',x===t);x.style.borderColor=x===t?'var(--ink)':x.getAttribute('data-c');});};
       $('#psave').onclick=function(){var nm=$('#pn').value.trim();if(!nm)return toast('Give the patch a name');p.name=nm;p.days=$('#pdays').value.trim();if(isNew)S.patches.push(p);save(true);closePanel();rerender();};
       if($('#pdel'))$('#pdel').onclick=function(){ask('Delete patch "'+p.name+'"? Doctors stay, without a patch.','Delete',function(){S.patches=S.patches.filter(function(x){return x!==p;});S.doctors.forEach(function(d){if(d.patch===p.id)d.patch='';});S.chemists.forEach(function(d){if(d.patch===p.id)d.patch='';});save(true);closePanel();rerender();},true);};}});}
+function schedBadge(d,ds){var m=meetsOn(d,ds),x='';
+  if(m===true)x='<span style="color:var(--teal);font-weight:600">✓ Meets this day'+(schedTime(d)?' · '+schedTime(d):'')+'</span>'+(d.sched.mode==='month'&&metInMonth(d,ds)?' · <span style="color:var(--amber)">already met this month</span>':'');
+  else if(m===false)x='<span style="color:var(--amber);font-weight:600">Not his day · '+esc(schedText(d))+'</span>';
+  else if(schedText(d))x=esc(schedText(d));
+  if(d.appt&&d.appt.need)x+=(x?' · ':'')+'Appt: '+esc(apptVia(d))+', '+(d.appt.when==='before'?'day before':'same day')+(d.appt.at?' '+t12(d.appt.at):'');
+  return x?'<div class="sm">'+x+'</div>':'';}
 function dayPlanPanel(ds,after){var pl=S.plans[ds]?JSON.parse(JSON.stringify(S.plans[ds])):{type:'field',patch:'',docs:[],meds:[]};
   function body(){var inP=S.doctors.filter(function(d){return pl.patch&&d.patch===pl.patch;}),others=pl.docs.map(doc).filter(function(d){return d&&inP.indexOf(d)<0;});
     var order=pl.docs.map(doc).filter(Boolean);inP.forEach(function(d){if(order.indexOf(d)<0)order.push(d);});
     var medsP=S.chemists.filter(function(c){return pl.patch&&c.patch===pl.patch;});
     return '<div class="grid2"><label class="f">Day type<select id="dtype">'+['field','Meeting','Leave','Holiday','Admin day'].map(function(t){return '<option value="'+t+'"'+(t===pl.type?' selected':'')+'>'+(t==='field'?'Field work':t)+'</option>';}).join('')+'</select></label>'+
       '<label class="f">Patch<select id="dpatch"><option value="">— choose —</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===pl.patch?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label></div>'+
+      '<div class="row" style="margin-top:12px"><button class="btn s" id="dmeet">+ All doctors who meet on '+pdate(ds).toLocaleDateString('en-IN',{weekday:'long'})+'</button><button class="btn s" id="dsrt">Sort by meeting time</button></div>'+
       '<div class="sec">Doctors · in calling order</div>'+(order.length?'<div class="list">'+order.map(function(d){var on=pl.docs.indexOf(d.id)>=0,due=dueIn(d),st=docStats(d.id);
         return '<div class="pr'+(on?' ok':'')+'"><button class="chk'+(on?' on':'')+'" data-dt="'+d.id+'" aria-label="Include">'+(on?'✓':'')+'</button><div style="flex:1"><b>'+esc(d.name)+'</b> <span class="chip">'+esc(d.spec)+'</span>'+(d.cls?' <span class="chip">'+esc(d.cls)+'</span>':'')+
-        '<div class="sm mut">'+(st.last?'Last met '+daysAgo(st.last.date)+'d ago'+(due<0?' · <span style="color:var(--red)">overdue</span>':''):'Not met yet')+(st.n?' · avg '+dur(st.avg):'')+(d.best?' · best '+esc(d.best):'')+'</div></div>'+
+        '<div class="sm mut">'+(st.last?'Last met '+daysAgo(st.last.date)+'d ago'+(due<0?' · <span style="color:var(--red)">overdue</span>':''):'Not met yet')+(st.n?' · avg '+dur(st.avg):'')+'</div>'+schedBadge(d,ds)+'</div>'+
         (on?'<button class="btn s" data-up="'+d.id+'" aria-label="Move up">↑</button><button class="btn s" data-dn="'+d.id+'" aria-label="Move down">↓</button>':'')+'</div>';}).join('')+'</div>':'<div class="empty">'+(pl.patch?'No doctors in this patch yet.':'Choose a patch to load its doctors.')+'</div>')+
       '<button class="btn s" id="dadd" style="margin-top:8px">+ Add doctor from another patch</button>'+
       (medsP.length?'<div class="sec">Medical stores</div><div class="list">'+medsP.map(function(c){var on=(pl.meds||[]).indexOf(c.id)>=0;return '<div class="pr'+(on?' ok':'')+'"><button class="chk'+(on?' on':'')+'" data-mt="'+c.id+'" aria-label="Include">'+(on?'✓':'')+'</button><div style="flex:1"><b>'+esc(c.name)+'</b><div class="sm mut">'+esc(c.addr||'')+'</div></div></div>';}).join('')+'</div>':'')+
@@ -285,6 +333,8 @@ function dayPlanPanel(ds,after){var pl=S.plans[ds]?JSON.parse(JSON.stringify(S.p
       if((id=t.getAttribute('data-dt'))){var k=pl.docs.indexOf(id);if(k>=0)pl.docs.splice(k,1);else pl.docs.push(id);refresh();}
       else if((id=t.getAttribute('data-mt'))){pl.meds=pl.meds||[];var j=pl.meds.indexOf(id);if(j>=0)pl.meds.splice(j,1);else pl.meds.push(id);refresh();}
       else if((id=t.getAttribute('data-up'))||(id=t.getAttribute('data-dn'))){var i=pl.docs.indexOf(id),to=i+(t.hasAttribute('data-up')?-1:1);if(to>=0&&to<pl.docs.length){pl.docs.splice(i,1);pl.docs.splice(to,0,id);}refresh();}
+      else if(t.id==='dmeet'){var c=0;S.doctors.forEach(function(x){if(meetsOn(x,ds)===true&&pl.docs.indexOf(x.id)<0&&!(x.sched.mode==='month'&&metInMonth(x,ds))){pl.docs.push(x.id);c++;}});toast(c?'Added '+c+' doctor'+(c===1?'':'s'):'No more doctors meet on this day');refresh();}
+      else if(t.id==='dsrt'){var key=function(id){var x=doc(id)||{};return (x.sched&&x.sched.from)||'99';};pl.docs.sort(function(a,b){return key(a).localeCompare(key(b));});refresh();}
       else if(t.id==='dadd'){pickDoctor(function(nid){if(pl.docs.indexOf(nid)<0)pl.docs.push(nid);reopen();},pl.docs,reopen);}
       else if(t.id==='dsave'){S.plans[ds]=pl;save(true);closePanel();if(after)after();}
       else if(t.id==='drep'){S.plans[ds]=pl;var d=ds,c=0;while(true){d=addDays(d,7);if(d.slice(0,7)!==ds.slice(0,7))break;S.plans[d]=JSON.parse(JSON.stringify(pl));c++;}save(true);closePanel();toast('Copied to '+c+' more '+pdate(ds).toLocaleDateString('en-IN',{weekday:'long'})+(c===1?'':'s'));if(after)after();}
@@ -311,7 +361,7 @@ function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===
     return '<div class="item" data-doc="'+d.id+'"><div class="num" style="background:'+((patch(d.patch)||{}).color||'var(--bg2)')+';color:#fff">'+esc((d.name.replace(/^dr\.?\s*/i,'')[0]||'?').toUpperCase())+'</div>'+
       '<div style="flex:1"><div class="nm">'+esc(d.name)+' <span class="chip">'+esc(d.spec)+'</span>'+(d.cls?' <span class="chip">'+esc(d.cls)+'</span>':'')+(d.lat?'':' <span class="chip" style="color:var(--amber)">no location</span>')+'</div>'+
       '<div class="meta">'+esc([d.clinic,d.area].filter(Boolean).join(' · '))+' · '+(d.prods&&d.prods.length?d.prods.length+' products planned':'products not planned')+'</div>'+
-      '<div class="meta">'+(s.last?'Last met '+niceDate(s.last.date)+' ('+daysAgo(s.last.date)+'d)'+(due<0?' · <span style="color:var(--red)">overdue</span>':''):'Not met yet')+(s.n?' · '+s.n+' calls · avg '+dur(s.avg):'')+'</div></div>'+patchChip(d.patch)+'</div>';}).join('')+'</div>';
+      '<div class="meta">'+(s.last?'Last met '+niceDate(s.last.date)+' ('+daysAgo(s.last.date)+'d)'+(due<0?' · <span style="color:var(--red)">overdue</span>':''):'Not met yet')+(s.n?' · '+s.n+' calls · avg '+dur(s.avg):'')+'</div>'+(schedText(d)||(d.appt&&d.appt.need)?'<div class="meta">'+esc(schedText(d))+(d.appt&&d.appt.need?(schedText(d)?' · ':'')+'Appt via '+esc(apptVia(d)):'')+'</div>':'')+'</div>'+patchChip(d.patch)+'</div>';}).join('')+'</div>';
   m.innerHTML=h;
   $('#dq').oninput=function(){dq=this.value.toLowerCase();var p=this.selectionStart;render();var i=$('#dq');i.focus();try{i.setSelectionRange(p,p);}catch(e){}};
   $('#dpf').onchange=function(){dpf=this.value;render();};$('#dsf').onchange=function(){dsf=this.value;render();};$('#dsort').onchange=function(){dsort=this.value;render();};
@@ -322,13 +372,28 @@ function doctorPanel(id){var d=id?doc(id):{id:uid(),name:'',qual:'',spec:'GP',cl
   var tmp={lat:d.lat,lng:d.lng,prods:(d.prods||[]).slice()},mm=null,mk=null;
   function prodRows(){return tmp.prods.length?tmp.prods.map(function(pid,i){var p=prod(pid);if(!p)return '';return '<div class="pr"><div class="num">'+(i+1)+'</div>'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="" loading="lazy">':'<div class="ph"></div>')+'<div style="flex:1"><b>'+esc(p.name)+'</b><div class="sm mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.comp)+'</div></div><button class="btn s" data-pu="'+i+'" aria-label="Move up">↑</button><button class="btn s" data-px="'+i+'" aria-label="Remove">×</button></div>';}).join(''):'<div class="empty">No products planned. Add them or use the suggestions for '+esc(specName(d.spec))+'.</div>';}
   var hist=docVisits(d.id),st=docStats(d.id);
+  var sc=d.sched?JSON.parse(JSON.stringify(d.sched)):{from:'',to:'',days:[],mode:'every',nth:[],start:''};sc.days=sc.days||[];sc.nth=sc.nth||[];var ap=d.appt||{need:false,via:VIAS[1],when:'same',at:'09:00'};
   var body='<div class="grid2"><label class="f">Doctor name<input id="f_name" value="'+esc(d.name)+'" placeholder="Dr. "></label><label class="f">Qualification<input id="f_qual" value="'+esc(d.qual)+'" placeholder="MBBS, MD"></label>'+
     '<label class="f">Specialty<select id="f_spec">'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===d.spec?' selected':'')+'>'+s[1]+'</option>';}).join('')+'</select></label>'+
     '<label class="f">Patch<select id="f_patch"><option value="">— none —</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===d.patch?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label>'+
     '<label class="f">Clinic / hospital<input id="f_clinic" value="'+esc(d.clinic)+'"></label><label class="f">Area / locality<input id="f_area" value="'+esc(d.area)+'"></label>'+
     '<label class="f">Class<select id="f_cls">'+['A','B','C'].map(function(c){return '<option'+(c===d.cls?' selected':'')+'>'+c+'</option>';}).join('')+'</select></label>'+
     '<label class="f">Visit every (days)<input id="f_freq" inputmode="numeric" value="'+esc(d.freq)+'" placeholder="A 7 · B 15 · C 30"></label>'+
-    '<label class="f">Best time to meet<input id="f_best" value="'+esc(d.best)+'" placeholder="e.g. 11–1, after OPD"></label><label class="f">Phone<input id="f_phone" type="tel" value="'+esc(d.phone)+'"></label></div>'+
+    '<label class="f">Phone<input id="f_phone" type="tel" value="'+esc(d.phone)+'"></label></div>'+
+    '<div class="sec">When the doctor meets MRs</div><div class="grid2"><label class="f">From<input type="time" id="s_from" value="'+esc(sc.from||'')+'"></label><label class="f">To<input type="time" id="s_to" value="'+esc(sc.to||'')+'"></label></div>'+
+    '<div class="sm mut" style="margin:10px 0 4px;font-weight:600">Days</div><div class="row" id="s_days" style="gap:6px">'+WK.map(function(w){return '<button class="btn s'+(sc.days.indexOf(w)>=0?' t':'')+'" data-wd="'+w+'">'+DAYN[w]+'</button>';}).join('')+'</div>'+
+    '<div class="grid2" style="margin-top:10px"><label class="f">Repeat<select id="s_mode">'+[['every','Every week'],['nth','Selected weeks (1st, 2nd…)'],['alt','Every alternate week'],['month','Once a month']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===sc.mode?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'+
+    '<div id="s_nthw"><div class="sm mut" style="font-weight:600">Which weeks of the month</div><div class="row" id="s_nth" style="gap:6px;margin-top:4px">'+NTH.map(function(x){return '<button class="btn s'+(sc.nth.indexOf(x[0])>=0?' t':'')+'" data-nth="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div></div>'+
+    '<label class="f" id="s_altw">Starting from (a day he meets)<input type="date" id="s_start" value="'+esc(sc.start||'')+'"></label></div>'+
+    (d.best&&!hasSched(d)?'<div class="sm mut" style="margin-top:6px">Old note: best '+esc(d.best)+'</div>':'')+
+    '<div class="sm" id="s_prev" style="margin-top:8px;color:var(--teal);font-weight:600"></div>'+
+    '<div class="sec">Appointment</div><label class="row" style="cursor:pointer;font-weight:600"><input type="checkbox" id="a_need" style="width:26px;min-height:26px"'+(ap.need?' checked':'')+'> Needs an appointment before the call</label>'+
+    '<div id="a_box"><div class="grid2" style="margin-top:10px"><label class="f">Taken from<select id="a_via">'+VIAS.map(function(v){return '<option'+(v===ap.via?' selected':'')+'>'+v+'</option>';}).join('')+'</select></label>'+
+    '<label class="f" id="a_chemw">Which medical store<select id="a_chem"><option value="">— choose —</option>'+S.chemists.map(function(c){return '<option value="'+c.id+'"'+(c.id===ap.chem?' selected':'')+'>'+esc(c.name)+'</option>';}).join('')+'</select></label>'+
+    '<label class="f">Contact person<input id="a_who" value="'+esc(ap.who||'')+'" placeholder="e.g. Ramesh at reception"></label><label class="f">Contact phone<input type="tel" id="a_phone" value="'+esc(ap.phone||'')+'"></label>'+
+    '<label class="f">When to take it<select id="a_when"><option value="same"'+(ap.when!=='before'?' selected':'')+'>Same day, before the call</option><option value="before"'+(ap.when==='before'?' selected':'')+'>One day before</option></select></label>'+
+    '<label class="f">At what time<input type="time" id="a_at" value="'+esc(ap.at||'')+'"></label></div>'+
+    '<label class="f" style="margin-top:10px">Appointment note<input id="a_note" value="'+esc(ap.note||'')+'" placeholder="e.g. token at counter 2, carry visiting card"></label></div>'+
     '<label class="f" style="margin-top:10px">Full address<textarea id="f_addr" style="min-height:60px">'+esc(d.addr)+'</textarea></label>'+
     '<label class="f" style="margin-top:10px">Notes (prescribing habits, competitor brands, birthday…)<textarea id="f_notes">'+esc(d.notes)+'</textarea></label>'+
     '<div class="sec">Products to detail · in order</div><div class="list" id="dprods">'+prodRows()+'</div><div class="row" style="margin-top:8px"><button class="btn s" id="padd">+ Add product</button><button class="btn s" id="psug">Use suggestions for specialty</button></div>'+
@@ -336,13 +401,20 @@ function doctorPanel(id){var d=id?doc(id):{id:uid(),name:'',qual:'',spec:'GP',cl
     (isNew?'':'<div class="sec">Call history · '+st.n+' calls · avg '+dur(st.avg)+' · total '+dur(st.tot)+'</div>'+(hist.length?'<div class="scroll"><table><thead><tr><th>Date</th><th>In–out</th><th class="r">Time</th><th>Detailed</th><th>Response</th></tr></thead><tbody>'+hist.map(function(v){return '<tr data-v="'+v.id+'" style="cursor:pointer"><td>'+niceDate(v.date)+'</td><td>'+tm(v.tin)+'–'+tm(v.tout)+'</td><td class="r">'+dur(v.tout-v.tin)+'</td><td>'+esc(v.prods.map(function(p){return (prod(p)||{}).name;}).join(', '))+'</td><td>'+esc(v.fb||'')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">No calls yet.</div>'))+
     '<div class="row" style="margin-top:18px"><button class="btn p" id="dsave">Save</button>'+(isNew?'':'<button class="btn t" id="dcall">Start call now</button><button class="btn d" id="ddel">Delete</button>')+'</div>';
   function setLoc(lat,lng){tmp.lat=lat;tmp.lng=lng;$('#locs').textContent=lat.toFixed(5)+', '+lng.toFixed(5);if(mm){if(mk)mk.setLatLng([lat,lng]);else mk=L.marker([lat,lng],{icon:pin(((patch($('#f_patch').value)||{}).color)||'#a3164a','')}).addTo(mm);}}
-  function grab(){['name','qual','spec','patch','clinic','area','cls','freq','best','phone','addr','notes'].forEach(function(k){d[k]=$('#f_'+k).value.trim();});d.lat=tmp.lat;d.lng=tmp.lng;d.prods=tmp.prods.slice();}
+  function readSched(){sc.from=$('#s_from').value;sc.to=$('#s_to').value;sc.mode=$('#s_mode').value;sc.start=$('#s_start').value;return sc;}
+  function schedUi(){readSched();$('#s_nthw').style.display=sc.mode==='nth'?'':'none';$('#s_altw').style.display=sc.mode==='alt'?'':'none';$('#a_box').style.display=$('#a_need').checked?'':'none';$('#a_chemw').style.display=$('#a_via').value==='Medical store'?'':'none';
+    var t={sched:sc,id:d.id},nm=hasSched(t)?nextMeets(t,4):[];$('#s_prev').textContent=!hasSched(t)?'Pick at least one day.':sc.mode==='nth'&&!sc.nth.length?'Pick which weeks of the month.':(nm.length?'Next meetings: '+nm.map(niceDate).join(' · '):'');}
+  function grab(){['name','qual','spec','patch','clinic','area','cls','freq','phone','addr','notes'].forEach(function(k){d[k]=$('#f_'+k).value.trim();});readSched();d.sched=JSON.parse(JSON.stringify(sc));
+    d.appt={need:$('#a_need').checked,via:$('#a_via').value,chem:$('#a_chem').value,who:$('#a_who').value.trim(),phone:$('#a_phone').value.trim(),when:$('#a_when').value,at:$('#a_at').value,note:$('#a_note').value.trim()};d.lat=tmp.lat;d.lng=tmp.lng;d.prods=tmp.prods.slice();}
   openPanel(isNew?'New doctor':esc(d.name),body,{onClose:function(){if(mm){mm.remove();mm=null;}},mount:function(b){
     try{mm=L.map('dmap',{zoomControl:true}).setView(tmp.lat?[tmp.lat,tmp.lng]:(LAST?[LAST.lat,LAST.lng]:[22.6,78.9]),tmp.lat||LAST?16:5);tiles(mm);if(tmp.lat)mk=L.marker([tmp.lat,tmp.lng],{icon:pin(((patch(d.patch)||{}).color)||'#a3164a','')}).addTo(mm);
       mm.on('click',function(e){setLoc(e.latlng.lat,e.latlng.lng);});setTimeout(function(){mm&&mm.invalidateSize();},250);}catch(e){}
-    $('#f_spec').onchange=function(){d.spec=this.value;};
+    $('#f_spec').onchange=function(){d.spec=this.value;};schedUi();
+    ['s_from','s_to','s_mode','s_start','a_need','a_via'].forEach(function(k){$('#'+k).onchange=schedUi;});
     b.onclick=function(e){var t=e.target.closest('button,[data-v]');if(!t)return;var i;
       if(t.hasAttribute('data-v')){grab();closePanel();visitPanel(t.getAttribute('data-v'));return;}
+      if(t.hasAttribute('data-wd')){var w=+t.getAttribute('data-wd'),k=sc.days.indexOf(w);if(k>=0)sc.days.splice(k,1);else sc.days.push(w);t.classList.toggle('t',k<0);schedUi();return;}
+      if(t.hasAttribute('data-nth')){var n=t.getAttribute('data-nth'),j=sc.nth.indexOf(n);if(j>=0)sc.nth.splice(j,1);else sc.nth.push(n);t.classList.toggle('t',j<0);schedUi();return;}
       if(t.id==='padd')pickProduct(function(pid){if(tmp.prods.indexOf(pid)<0)tmp.prods.push(pid);$('#dprods').innerHTML=prodRows();});
       else if(t.id==='psug'){suggest({spec:$('#f_spec').value}).forEach(function(pid){if(tmp.prods.indexOf(pid)<0)tmp.prods.push(pid);});$('#dprods').innerHTML=prodRows();}
       else if(t.hasAttribute('data-pu')){i=+t.getAttribute('data-pu');if(i>0){var x=tmp.prods.splice(i,1)[0];tmp.prods.splice(i-1,0,x);}$('#dprods').innerHTML=prodRows();}
@@ -424,7 +496,7 @@ function vMap(m){var vs=dayVisits(mapDate).filter(function(v){return v.tout;}).s
    '<p class="sm mut">Map tiles need internet. Tap a pin for address, average call time and directions.</p></div></div>';
   if(window.matchMedia('(max-width:820px)').matches){$('#mg').style.gridTemplateColumns='minmax(0,1fr)';$('#mg').style.gridTemplateRows='55vh auto';$('#mg').style.height='auto';}
   var pts=[];MAP=L.map('bigmap');tiles(MAP);
-  function pop(d){var st=docStats(d.id);return '<b>'+esc(d.name)+'</b><br>'+esc(specName(d.spec))+(d.clinic?' · '+esc(d.clinic):'')+'<br><span style="color:#666">'+esc(d.addr||d.area||'')+'</span><br>'+(st.n?st.n+' calls · avg <b>'+dur(st.avg)+'</b> · last '+niceDate(st.last.date):'Not met yet')+(d.best?'<br>Best time: '+esc(d.best):'')+'<br><a href="'+navUrl(d)+'" target="_blank" rel="noopener">Apple Maps</a> · <a href="'+gUrl(d)+'" target="_blank" rel="noopener">Google Maps</a> · <a href="#" data-od="'+d.id+'">Open</a>';}
+  function pop(d){var st=docStats(d.id);return '<b>'+esc(d.name)+'</b><br>'+esc(specName(d.spec))+(d.clinic?' · '+esc(d.clinic):'')+'<br><span style="color:#666">'+esc(d.addr||d.area||'')+'</span><br>'+(st.n?st.n+' calls · avg <b>'+dur(st.avg)+'</b> · last '+niceDate(st.last.date):'Not met yet')+(schedText(d)?'<br>Meets: '+esc(schedText(d)):'')+(d.appt&&d.appt.need?'<br>Appointment: '+esc(apptVia(d)):'')+'<br><a href="'+navUrl(d)+'" target="_blank" rel="noopener">Apple Maps</a> · <a href="'+gUrl(d)+'" target="_blank" rel="noopener">Google Maps</a> · <a href="#" data-od="'+d.id+'">Open</a>';}
   if(mapShow.d)S.doctors.forEach(function(d){if(!d.lat||(mapPatch&&d.patch!==mapPatch))return;var c=(patch(d.patch)||{}).color||'#a3164a';L.marker([d.lat,d.lng],{icon:pin(c,(d.name.replace(/^dr\.?\s*/i,'')[0]||'?').toUpperCase())}).addTo(MAP).bindPopup(pop(d));pts.push([d.lat,d.lng]);});
   if(mapShow.c)S.chemists.forEach(function(c){if(!c.lat||(mapPatch&&c.patch!==mapPatch))return;L.marker([c.lat,c.lng],{icon:pin('#0b7f7a','Rx',true)}).addTo(MAP).bindPopup('<b>'+esc(c.name)+'</b><br>'+esc(c.addr||'')+'<br><a href="'+navUrl(c)+'" target="_blank" rel="noopener">Directions</a>');pts.push([c.lat,c.lng]);});
   if(mapShow.r){if(tr.length>1){var ll=tr.map(function(p){return [p[0],p[1]];});L.polyline(ll,{color:'#a3164a',weight:5,opacity:.85}).addTo(MAP);L.circleMarker(ll[0],{radius:7,color:'#fff',weight:3,fillColor:'#0b7f7a',fillOpacity:1}).addTo(MAP).bindPopup('Start '+tm(tr[0][2]));L.circleMarker(ll[ll.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#c26a00',fillOpacity:1}).addTo(MAP).bindPopup('Last point '+tm(tr[tr.length-1][2]));pts=pts.concat(ll);}
@@ -493,7 +565,7 @@ function vSettings(m){var size=0;try{size=(localStorage.getItem(KEY)||'').length
 function loadDemo(){var base=LAST?[LAST.lat,LAST.lng]:[23.2599,77.4126];
   var P=[{id:uid(),name:'MP Nagar',color:COLORS[0],days:'Mon & Thu'},{id:uid(),name:'New Market',color:COLORS[1],days:'Tue & Fri'},{id:uid(),name:'Kolar Road',color:COLORS[3],days:'Wed & Sat'}];
   var D=[['Dr. A. Sharma','MBBS, MD','PHY','Sharma Clinic','B',0],['Dr. R. Verma','MBBS','GP','Verma Clinic','A',0],['Dr. S. Khan','MS (OBG)','GYN','City Women’s Hospital','A',0],['Dr. P. Jain','MS (Ortho)','ORTHO','Jain Bone & Joint','B',1],['Dr. N. Gupta','MD, DM','CARD','Heart Care Centre','A',1],['Dr. K. Mishra','MBBS, DDM','DIAB','Sugar Care Clinic','B',1],['Dr. V. Patel','MS (ENT)','ENT','Patel ENT Clinic','C',2],['Dr. M. Singh','MBBS','GP','Singh Polyclinic','B',2]];
-  var docs=D.map(function(r,i){var a=Math.random()*6.28,dist=.004+.01*Math.random(),o=[[0,0],[.025,.01],[-.02,.025]][r[5]];var d={id:uid(),name:r[0],qual:r[1],spec:r[2],clinic:r[3],cls:r[4],area:P[r[5]].name,addr:r[3]+', '+P[r[5]].name,patch:P[r[5]].id,phone:'',freq:'',best:'11 am – 1 pm',notes:'',lat:base[0]+o[0]+Math.cos(a)*dist,lng:base[1]+o[1]+Math.sin(a)*dist,prods:[]};d.prods=suggest(d).slice(0,4);return d;});
+  var docs=D.map(function(r,i){var a=Math.random()*6.28,dist=.004+.01*Math.random(),o=[[0,0],[.025,.01],[-.02,.025]][r[5]];var d={id:uid(),name:r[0],qual:r[1],spec:r[2],clinic:r[3],cls:r[4],area:P[r[5]].name,addr:r[3]+', '+P[r[5]].name,patch:P[r[5]].id,phone:'',freq:'',sched:{from:'11:00',to:'13:00',days:[[1,4],[2,5],[3,6]][r[5]],mode:'every',nth:[],start:''},appt:i===2?{need:true,via:'Hospital / clinic reception',who:'Reception desk',phone:'',when:'same',at:'09:30',chem:'',note:'Token from counter'}:{need:false},notes:'',lat:base[0]+o[0]+Math.cos(a)*dist,lng:base[1]+o[1]+Math.sin(a)*dist,prods:[]};d.prods=suggest(d).slice(0,4);return d;});
   var C=[{id:uid(),name:'Shree Medicals',owner:'',phone:'',addr:'Near bus stand, '+P[0].name,patch:P[0].id,lat:base[0]+.003,lng:base[1]-.002,stock:['acidlow-dsr','dhpl-650'],notes:''}];
   S.patches=S.patches.concat(P);S.doctors=S.doctors.concat(docs);S.chemists=S.chemists.concat(C);
   var t=today(),y=addDays(t,-1);S.plans[t]={type:'field',patch:P[0].id,docs:docs.filter(function(d){return d.patch===P[0].id;}).map(function(d){return d.id;}),meds:[C[0].id]};
