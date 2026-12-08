@@ -1,223 +1,270 @@
-/* DetailDesk – 3D mode-of-action explainers (three.js r149, offline).
-   One shared WebGL renderer; each product maps to a scene type + 4 step captions. */
+/* DetailDesk – 3D mode-of-action explainers v2 (three.js r149, offline).
+   Realistic materials (PMREM env reflections), additive glow, helix-bundle receptors, ball-and-stick molecules,
+   organic noise-displaced cells, 3D-anchored labels, step headlines and per-step camera shots. */
 (function(){
 'use strict';
-var T=window.THREE;
-var C={drug:0xff5c8a,drug2:0x3fd9c6,bad:0xff4a3d,good:0x5fe08f,gold:0xffc94a,blue:0x4aa3ff,mem:0xe9c9a3,purple:0x8b7bff,white:0xf4f1ea,brown:0x6b4226,yellow:0xf2d24b};
+var T=window.THREE;if(!T){window.MOA={has:function(){return false;}};return;}
+var C={drug:0xff4f86,drug2:0x2fe0c8,bad:0xff3b30,good:0x4ee08a,gold:0xffc23a,blue:0x47a6ff,purple:0x8c7cff,white:0xf6f2ea,yellow:0xffd84a,brown:0x6a3f22};
 function hex(c){return '#'+('000000'+c.toString(16)).slice(-6);}
 function cl(x){return x<0?0:x>1?1:x;}
-function ease(x){x=cl(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;}
+function ease(x){x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;}
 function lerp(a,b,t){return a+(b-a)*t;}
 function rnd(i){var x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);}
-function mat(c,o){o=o||{};return new T.MeshStandardMaterial({color:c,roughness:o.r==null?.45:o.r,metalness:.05,emissive:o.e||0x000000,emissiveIntensity:o.ei||1,transparent:!!o.op,opacity:o.op||1,side:o.ds?T.DoubleSide:T.FrontSide,depthWrite:o.op?false:true});}
-var GEO={};function g(k,f){return GEO[k]||(GEO[k]=f());}
-function sph(r,m,seg){return new T.Mesh(g('s'+r+'_'+(seg||16),function(){return new T.SphereGeometry(r,seg||16,Math.max(8,(seg||16)*.75|0));}),m);}
-function caps(r,l,m){return new T.Mesh(g('c'+r+'_'+l,function(){return new T.CapsuleGeometry(r,l,6,12);}),m);}
-function setE(m,c,i){m.emissive.setHex(c);m.emissiveIntensity=i;}
-function membrane(w,d){var geo=g('mh',function(){return new T.SphereGeometry(.17,10,8);}),n=Math.round(w/.36)*Math.round(d/.36)*2,im=new T.InstancedMesh(geo,mat(C.mem,{r:.6}),n),k=0,o=new T.Object3D();
-  for(var x=-w/2;x<w/2-.01;x+=.36)for(var z=-d/2;z<d/2-.01;z+=.36)for(var l=0;l<2;l++){if(k>=n)break;o.position.set(x+.18,l?-.55:0,z+.18);o.updateMatrix();im.setMatrixAt(k++,o.matrix);}
-  im.count=k;var grp=new T.Group();grp.add(im);var tail=new T.Mesh(new T.BoxGeometry(w,.4,d),mat(0xd9b48a,{op:.55,r:.8}));tail.position.y=-.28;grp.add(tail);return grp;}
-function tube(r,len,c,op){var m=new T.Mesh(new T.CylinderGeometry(r,r,len,40,1,true),mat(c,{op:op||.22,ds:true,r:.7}));m.rotation.z=Math.PI/2;return m;}
+function V(x,y,z){return new T.Vector3(x,y,z);}
+var ENV=null,GEO={};function gg(k,f){return GEO[k]||(GEO[k]=f());}
+function mat(c,o){o=o||{};return new T.MeshStandardMaterial({color:c,roughness:o.r==null?.3:o.r,metalness:o.m||0,emissive:o.e||0,emissiveIntensity:o.ei==null?1:o.ei,transparent:!!o.op,opacity:o.op||1,side:o.ds?T.DoubleSide:(o.bs?T.BackSide:T.FrontSide),depthWrite:!o.op,envMap:ENV,envMapIntensity:o.env==null?1:o.env});}
+function gloss(c,o){o=o||{};var m=new T.MeshPhysicalMaterial({color:c,roughness:o.r==null?.25:o.r,metalness:0,clearcoat:1,clearcoatRoughness:.15,emissive:o.e||0,emissiveIntensity:o.ei==null?1:o.ei,transparent:!!o.op,opacity:o.op||1,depthWrite:!o.op,envMap:ENV,envMapIntensity:1.1,side:o.ds?T.DoubleSide:T.FrontSide});return m;}
+function setE(m,c,i){if(m&&m.emissive){m.emissive.setHex(c);m.emissiveIntensity=i;}}
+var GT=null;function glowTex(){if(GT)return GT;var cv=document.createElement('canvas');cv.width=cv.height=64;var x=cv.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.2,'rgba(255,255,255,.6)');g.addColorStop(.55,'rgba(255,255,255,.12)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);GT=new T.CanvasTexture(cv);return GT;}
+function glow(c,s,op){var sp=new T.Sprite(new T.SpriteMaterial({map:glowTex(),color:c,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:op==null?.85:op}));sp.scale.setScalar(s);sp.userData.op=op==null?.85:op;return sp;}
+function noisy(geo,amp,f,seed){var p=geo.attributes.position,v=V(0,0,0);for(var i=0;i<p.count;i++){v.fromBufferAttribute(p,i);var n=Math.sin(v.x*f+seed)*Math.sin(v.y*f*1.3+seed*2)*Math.sin(v.z*f*.9+seed*3)+.45*Math.sin(v.x*f*2.3+v.z*f*1.9+seed)+.25*Math.sin(v.y*f*3.1-v.x*f*2.7+seed*1.7);v.multiplyScalar(1+amp*n);p.setXYZ(i,v.x,v.y,v.z);}geo.computeVertexNormals();return geo;}
+function blob(r,amp,f,seed,m,det){var d=det||4,ws=d>=5?64:d>=4?48:d>=3?32:20;return new T.Mesh(gg('b'+r+'_'+amp+'_'+f+'_'+seed+'_'+d,function(){return noisy(new T.SphereGeometry(r,ws,Math.round(ws*.66)),amp,f,seed);}),m);}
+function sph(r,m,s){return new T.Mesh(gg('s'+r+'_'+(s||20),function(){return new T.SphereGeometry(r,s||20,Math.max(10,(s||20)*.7|0));}),m);}
+function caps(r,l,m){return new T.Mesh(gg('c'+r+'_'+l,function(){return new T.CapsuleGeometry(r,l,8,16);}),m);}
+function helixGeo(len){return gg('hx'+len,function(){var p=[];for(var i=0;i<=60;i++){var u=i/60,a=u*5*Math.PI*2;p.push(V(Math.cos(a)*.12,u*len-len/2,Math.sin(a)*.12));}return new T.TubeGeometry(new T.CatmullRomCurve3(p),120,.085,6,false);});}
+function bundle(n,R,len,m,tilt){var g=new T.Group(),h=helixGeo(len);for(var i=0;i<n;i++){var a=i/n*Math.PI*2,me=new T.Mesh(h,m);me.position.set(Math.cos(a)*R,0,Math.sin(a)*R);me.rotation.set(Math.sin(a)*(tilt||.14),a,Math.cos(a)*(tilt||.14));g.add(me);}return g;}
+function mol(cA,cB,n,s,seed,glowOp){var g=new T.Group(),mA=gloss(cA,{e:cA,ei:.18}),mB=gloss(cB,{r:.2}),bm=mat(0xe7ecf5,{r:.35}),P=[V(0,0,0)],par=[-1];
+  for(var i=1;i<n;i++){var j=Math.floor(rnd(seed+i)*i),d=V(rnd(seed+i*3)-.5,rnd(seed+i*5)-.5,rnd(seed+i*7)-.5).normalize().multiplyScalar(.44*s);P.push(P[j].clone().add(d));par.push(j);}
+  var cen=V(0,0,0);P.forEach(function(p){cen.add(p);});cen.multiplyScalar(1/n);
+  P.forEach(function(p,i){p.sub(cen);var a=sph((i===0?.2:.15)*s,i%3===2?mB:mA,14);a.position.copy(p);g.add(a);});
+  for(var k=1;k<n;k++){var a1=P[k],a2=P[par[k]],len=a1.distanceTo(a2),b=new T.Mesh(gg('bd',function(){return new T.CylinderGeometry(.045,.045,1,6);}),bm);b.scale.set(s,len,s);b.position.copy(a1).add(a2).multiplyScalar(.5);b.quaternion.setFromUnitVectors(V(0,1,0),a2.clone().sub(a1).normalize());g.add(b);}
+  if(glowOp!==0)g.add(glow(cA,1.5*s,glowOp||.35));return g;}
+function bilayer(w,d){var grp=new T.Group(),nx=Math.round(w/.34),nz=Math.round(d/.34),N=nx*nz*2,hm=gloss(0xf2d6b4,{r:.3}),tm=mat(0xe3c9a6,{r:.6,op:.9}),
+  H=new T.InstancedMesh(gg('lh',function(){return new T.SphereGeometry(.15,12,9);}),hm,N),TL=new T.InstancedMesh(gg('lt',function(){return new T.CylinderGeometry(.03,.03,.42,5);}),tm,N*2),o=new T.Object3D(),k=0,q=0,col=new T.Color();
+  for(var ix=0;ix<nx;ix++)for(var iz=0;iz<nz;iz++)for(var l=0;l<2;l++){var x=-w/2+ix*.34+.17+(rnd(ix*7+iz)-.5)*.05,z=-d/2+iz*.34+.17+(rnd(iz*5+ix)-.5)*.05,y=(l?-1.1:0)+(rnd(ix+iz*3+l)-.5)*.06;
+    o.position.set(x,y,z);o.rotation.set(0,0,0);o.scale.setScalar(1);o.updateMatrix();H.setMatrixAt(k,o.matrix);col.setHSL(.08+rnd(k)*.03,.55,.78+rnd(k+1)*.08);H.setColorAt(k,col);k++;
+    for(var t=0;t<2;t++){o.position.set(x+(t?.05:-.05),y+(l?.32:-.32),z);o.rotation.set((rnd(q)-.5)*.3,0,(rnd(q+1)-.5)*.3);o.updateMatrix();TL.setMatrixAt(q++,o.matrix);}}
+  grp.add(H);grp.add(TL);return grp;}
+function ringFx(c){var m=new T.Mesh(gg('rfx',function(){return new T.RingGeometry(.45,.6,48);}),new T.MeshBasicMaterial({color:c,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;return m;}
+function tubeWall(r,len,c,op){var g=new T.Group(),o=new T.Mesh(gg('tw'+r+'_'+len,function(){return noisy(new T.CylinderGeometry(r,r,len,56,24,true),.025,2.2,3);}),gloss(c,{op:op||.28,ds:true,r:.35}));o.rotation.z=Math.PI/2;g.add(o);
+  var inn=new T.Mesh(gg('ti'+r+'_'+len,function(){return noisy(new T.CylinderGeometry(r*.96,r*.96,len,48,20,true),.05,3,7);}),mat(new T.Color(c).multiplyScalar(.55).getHex(),{op:.35,bs:true,r:.6}));inn.rotation.z=Math.PI/2;g.add(inn);return g;}
+function flash(c){var s=glow(c,.1,0);return s;}
 
-/* ---------------- scene types ---------------- */
-var TYPES={};
-// Receptors on a membrane: natural ligand activates, drug blocks (or drug activates when o.agonist)
-TYPES.receptor=function(G,o){G.add(membrane(12,5));var R=[],xs=[-4,-2,0,2,4];
-  xs.forEach(function(x,i){var gr=new T.Group(),cupM=mat(C.purple,{r:.35});var st=new T.Mesh(g('rs',function(){return new T.CylinderGeometry(.18,.22,1.1,12);}),cupM);st.position.y=.55;gr.add(st);
-    var cup=new T.Mesh(g('rc',function(){return new T.TorusGeometry(.38,.13,10,20);}),cupM);cup.rotation.x=Math.PI/2;cup.position.y=1.15;gr.add(cup);gr.position.set(x,0,(i%2)*.8-.4);G.add(gr);
-    var lig=sph(.26,mat(o.ligC||C.bad,{e:o.ligC||C.bad,ei:.25}));G.add(lig);var dr=caps(.2,.3,mat(C.drug,{e:C.drug,ei:.3}));G.add(dr);
-    var ring=new T.Mesh(g('rr',function(){return new T.TorusGeometry(.6,.04,6,32);}),new T.MeshBasicMaterial({color:o.ligC||C.bad,transparent:true}));ring.rotation.x=Math.PI/2;ring.position.set(x,-.95,gr.position.z);G.add(ring);
-    R.push({gr:gr,m:cupM,lig:lig,dr:dr,ring:ring,x:x,z:gr.position.z,o:i*.12});});
-  return function(s,t,c){R.forEach(function(r,i){var top=1.25,act=0,dy=7,ly=7;
-    if(s===0){ly=lerp(5.5,top,ease(t*1.7-r.o));act=ly<top+.05?1:0;}
-    else if(s===1){ly=lerp(top,5.5,ease(t*2-r.o));dy=lerp(6.5,1.12,ease(t*1.6-r.o));act=o.agonist?0:cl(1-t*2);}
-    else{dy=1.12;ly=1.95+Math.abs(Math.sin(c*1.8+i*1.3))*2.6;act=o.agonist?.8+.2*Math.sin(c*5):0;}
-    if(o.agonist&&s===0){ly=7;act=0;}
-    r.lig.position.set(r.x+Math.sin(c+i)*.06,ly,r.z);r.dr.position.set(r.x,dy,r.z);r.dr.visible=dy<6.4;r.lig.visible=ly<6.4;
-    var col=o.agonist?C.good:(o.ligC||C.bad);setE(r.m,act?col:(s>=2?C.drug2:0),act?(.5+.4*Math.sin(c*7))*act:(s>=2?.18:0));
-    var ph=(c*.9+i*.2)%1;r.ring.visible=act>.1;r.ring.scale.setScalar(.6+ph*2.4);r.ring.material.opacity=(1-ph)*act;});};};
-TYPES.receptor.legend=function(o){return [[o.ligC||C.bad,o.lig],[C.purple,o.rec],[C.drug,o.drug]];};
+/* ---------- scene types: each returns {u(step,t,clock), L:[labels], shots:[4]} ---------- */
+var TYPES={},HEAD={};
+function lab(obj,text,steps){return {o:obj,t:text,s:steps};}
 
-// Channels / pumps / transporters through a membrane
-TYPES.channel=function(G,o){G.add(membrane(12,5));var xs=[-3.3,-1.1,1.1,3.3],P=[],D=[],up=!!o.up,ent=up?-1.1:1.1;
-  xs.forEach(function(x){var ch=new T.Mesh(g('ch',function(){return new T.CylinderGeometry(.42,.42,1.7,20,1,true);}),mat(C.purple,{ds:true,r:.35}));ch.position.set(x,-.27,0);G.add(ch);
-    var dr=caps(.24,.35,mat(C.drug,{e:C.drug,ei:.3}));dr.rotation.z=Math.PI/2;G.add(dr);D.push(dr);});
-  for(var i=0;i<44;i++){var m=sph(.11,mat(o.ionC||C.yellow,{e:o.ionC||C.yellow,ei:.35}),10);G.add(m);P.push({m:m,ch:i%4,off:rnd(i),sx:(rnd(i+9)-.5)*2.2,sz:(rnd(i+5)-.5)*2});}
-  return function(s,t,c){var blocked=s>=2||(s===1&&t>.8);
-    D.forEach(function(d,i){var y=s===0?7:s===1?lerp(6,ent+(up?-.3:.3),ease(t*1.5-i*.1)):ent+(up?-.3:.3);d.position.set(xs[i],y,0);d.visible=y<6.5;});
-    P.forEach(function(p,i){var u=(c*.22+p.off)%1,y=lerp(3.2,-3.2,u);if(up)y=-y;var x=xs[p.ch],z=0,spread=cl((Math.abs(y)-1.05)/2);
-      if(blocked){var lim=up?ent-.45:ent+.45;if(up?y>lim:y<lim){y=lim+(up?-1:1)*(.15+rnd(i)*1.4);spread=.35+rnd(i+3)*.6;y+=Math.sin(c*3+i)*.08;}}
-      p.m.position.set(x+p.sx*spread+Math.sin(c*2+i)*.05,y,z+p.sz*spread);});};};
-TYPES.channel.legend=function(o){return [[o.ionC||C.yellow,o.ion],[C.purple,o.rec],[C.drug,o.drug]];};
+TYPES.receptor=function(G,o){G.add(bilayer(13,5.4));var R=[],xs=[-4.2,-2.1,0,2.1,4.2],lc=o.ligC||C.bad;
+  xs.forEach(function(x,i){var z=(i%2)*.9-.45,rm=gloss(0x9d8bff,{e:0x3a28b0,ei:.35}),b=bundle(7,.44,2.7,rm);b.position.set(x,-.2,z);G.add(b);
+    var gp=blob(.4,.12,3,i+1,gloss(0x4fc3f7,{e:0x0b4f70,ei:.2}),3);gp.position.set(x,-1.75,z);G.add(gp);var gw=glow(lc,2.2,0);gw.position.copy(gp.position);G.add(gw);
+    var lig=mol(lc,0xffd5d0,5,1,i*11+2,.45);G.add(lig);var dr=mol(C.drug,0xffffff,7,1.05,i*7+3,.5);G.add(dr);var ring=ringFx(lc);ring.position.set(x,-1.75,z);G.add(ring);
+    R.push({b:b,m:rm,gp:gp,gw:gw,lig:lig,dr:dr,ring:ring,x:x,z:z,o:i*.1});});
+  var sig=new T.Object3D();sig.position.copy(R[2].gp.position);G.add(sig);
+  return {u:function(s,t,c){R.forEach(function(r,i){var top=1.45,act=0,dy=8,ly=8;
+      if(s===0){ly=lerp(6,top,ease(t*1.6-r.o));act=ly<top+.05?1:0;}else if(s===1){ly=lerp(top,6,ease(t*2-r.o));dy=lerp(7,1.3,ease(t*1.5-r.o));act=cl(1-t*2.5);}
+      else{dy=1.3;ly=2.25+Math.abs(Math.sin(c*1.7+i*1.3))*2.4;}
+      r.lig.position.set(r.x+Math.sin(c+i)*.05,ly,r.z);r.lig.rotation.set(c*.8+i,c*.6,0);r.dr.position.set(r.x,dy,r.z);r.dr.rotation.y=c*.4+i;r.dr.visible=dy<7;r.lig.visible=ly<7;
+      setE(r.m,act?lc:(s>=2?C.drug2:0x3a28b0),act?(.45+.35*Math.sin(c*7))*act:.35);setE(r.gp.material,act?lc:0x0b4f70,act?.6+.3*Math.sin(c*6):.15);r.gw.material.opacity=act*.7;
+      var ph=(c*.8+i*.2)%1;r.ring.visible=act>.1;r.ring.scale.setScalar(.6+ph*3.2);r.ring.material.opacity=(1-ph)*act*.9;});},
+    L:[lab(R[2].b,o.rec,[0,1,2]),lab(R[2].lig,o.lig,[0,2]),lab(R[2].dr,o.drug,[1,2,3]),lab(sig,function(s){return s===0?'Signal ON':'Signal OFF';},[0,2,3])],
+    shots:[[V(0,.45,1),1,V(0,0,0)],[V(.4,.5,1),.6,V(0,1,0)],[V(.3,.15,1),.34,V(0,.5,0)],[V(-.35,.75,1),.95,V(0,0,0)]]};};
+HEAD.receptor=['The natural signal','The drug arrives','Receptors blocked','The result'];
 
-// Enzyme converting substrate→product. mode 'inhibit' (drug blocks) or 'assist' (drug/cofactor speeds it up)
-TYPES.enzyme=function(G,o){var em=mat(C.purple,{r:.35}),E=sph(1.35,em,32);G.add(E);var pk=new T.Mesh(new T.TorusGeometry(.5,.14,10,24),mat(0x5b4ccf));pk.rotation.y=Math.PI/2;pk.position.x=-1.25;G.add(pk);
-  var dr=caps(.26,.4,mat(C.drug,{e:C.drug,ei:.35}));dr.rotation.z=Math.PI/2;G.add(dr);var cof=[];for(var k=0;k<6;k++){var cm=sph(.18,mat(C.drug,{e:C.drug,ei:.4}));G.add(cm);cof.push(cm);}
-  var P=[];for(var i=0;i<14;i++){var a=new T.Mesh(g('sb',function(){return new T.BoxGeometry(.32,.32,.32);}),mat(o.subC||C.blue,{e:o.subC||C.blue,ei:.2}));var b=new T.Mesh(g('pr',function(){return new T.OctahedronGeometry(.24);}),mat(o.proC||C.bad,{e:o.proC||C.bad,ei:.3}));G.add(a);G.add(b);P.push({a:a,b:b,off:i/14,y:(rnd(i)-.5)*2.2,z:(rnd(i+7)-.5)*2.2});}
-  var assist=o.mode==='assist';
-  return function(s,t,c){E.rotation.y=c*.15;var inside=assist?s>=1:s>=1;
-    if(!assist){var dx=s===0?-7:s===1?lerp(-6,-1.45,ease(t*1.4)):-1.45;dr.position.set(dx,s===1?lerp(2.5,0,ease(t*1.4)):0,0);dr.visible=s>=1;cof.forEach(function(m){m.visible=false;});}
-    else{dr.visible=false;cof.forEach(function(m,i){var a=i/6*Math.PI*2+c*.2,r=s===0?6:s===1?lerp(6,1.45,ease(t*1.5-i*.05)):1.45;m.visible=s>=1;m.position.set(Math.cos(a)*r,Math.sin(a)*r*.8,Math.sin(a*1.7)*.6);});}
-    var blocked=!assist&&(s>=2||(s===1&&t>.75)),rate=assist?(s===0?.035:s===1?.08:.2):.17;
-    setE(em,assist&&s>=1?C.good:(blocked?C.drug:0),assist&&s>=1?.25+.15*Math.sin(c*4):(blocked?.12:0));
-    P.forEach(function(p,i){var u=(c*rate+p.off)%1;
-      if(blocked){p.b.visible=false;p.a.visible=true;var bx=-2.05-Math.abs(Math.sin(c*1.3+i*1.7))*4.6;p.a.position.set(bx,p.y*cl((-bx-1.5)/3),p.z*cl((-bx-1.5)/3));p.a.rotation.set(c+i,c*.7,0);return;}
-      if(u<.45){var x=lerp(-7.5,-1.5,u/.45);p.a.visible=true;p.b.visible=false;p.a.position.set(x,p.y*cl((-x-1.5)/3),p.z*cl((-x-1.5)/3));p.a.rotation.set(c+i,c*.7,0);}
-      else if(u<.55){p.a.visible=p.b.visible=false;}
-      else{var x2=lerp(1.5,7.5,(u-.55)/.45);p.b.visible=true;p.a.visible=false;p.b.position.set(x2,p.y*cl((x2-1.5)/3),p.z*cl((x2-1.5)/3));p.b.rotation.set(c*1.3+i,c,0);}});};};
-TYPES.enzyme.legend=function(o){return [[o.subC||C.blue,o.sub],[C.purple,o.enz],[o.proC||C.bad,o.pro],[C.drug,o.drug]];};
+TYPES.channel=function(G,o){G.add(bilayer(13,5.4));var xs=[-3.4,-1.15,1.15,3.4],P=[],D=[],CH=[],up=!!o.up,ent=up?-1.75:.75,ic=o.ionC||C.yellow;
+  xs.forEach(function(x,i){var cm=gloss(0x9d8bff,{e:0x3a28b0,ei:.35}),b=bundle(6,.52,2.3,cm,.08);b.position.set(x,-.5,0);G.add(b);CH.push({b:b,m:cm});
+    var d=mol(C.drug,0xffffff,7,1.05,i*9+4,.5);G.add(d);D.push(d);});
+  for(var i=0;i<46;i++){var m=sph(.1,gloss(ic,{e:ic,ei:.6}),12),gw=glow(ic,.55,.55);m.add(gw);G.add(m);P.push({m:m,ch:i%4,off:rnd(i),sx:(rnd(i+9)-.5)*2.4,sz:(rnd(i+5)-.5)*2.2});}
+  return {u:function(s,t,c){var blocked=s>=2||(s===1&&t>.8);
+      D.forEach(function(d,i){var y=s===0?8:s===1?lerp(up?-6:6,ent+(up?-.15:.15),ease(t*1.5-i*.1)):ent+(up?-.15:.15);d.position.set(xs[i],y,0);d.visible=Math.abs(y)<7;d.rotation.y=c*.5+i;});
+      CH.forEach(function(q){setE(q.m,blocked?C.drug2:0x2b1d8a,blocked?.3:.25);});
+      P.forEach(function(p,i){var u=(c*.22+p.off)%1,y=lerp(3.4,-3.6,u);if(up)y=-y-.55;var x=xs[p.ch],spread=cl((Math.abs(y+.55)-1)/2);
+        if(blocked){var lim=up?ent-.55:ent+.55;if(up?y>lim:y<lim){y=lim+(up?-1:1)*(.1+rnd(i)*1.5);spread=.35+rnd(i+3)*.7;y+=Math.sin(c*3+i)*.08;}}
+        p.m.position.set(x+p.sx*spread+Math.sin(c*2+i)*.05,y,p.sz*spread);});},
+    L:[lab(CH[1].b,o.rec,[0,1,2]),lab(P[1].m,o.ion,[0,2]),lab(D[1],o.drug,[1,2,3])],
+    shots:[[V(0,.4,1),1,V(0,-.4,0)],[V(.4,up?-.2:.55,1),.6,V(-1.1,up?-1:.5,0)],[V(.25,up?-.15:.25,1),.34,V(-1.1,up?-1.2:.3,0)],[V(-.3,.7,1),.95,V(0,-.3,0)]]};};
+HEAD.channel=['Ions flow through','The drug arrives','Channel blocked','The result'];
 
-// Bacteria (and fungi) killed by drug
-TYPES.bacteria=function(G,o){var fl=new T.Mesh(new T.CircleGeometry(6.5,48),mat(o.floor||0x2a1f33,{r:.9}));fl.rotation.x=-Math.PI/2;fl.position.y=-.75;G.add(fl);
-  var B=[],D=[],N=o.fungus?9:7;
-  for(var i=0;i<N;i++){var fun=o.fungus&&i>=6,bm=mat(fun?0xe8d27a:0x7bd36b,{r:.5}),m=fun?sph(.55,bm):caps(.4,1.2,bm);var a=i/N*Math.PI*2+.3,r=i%2?3.6:2;m.position.set(Math.cos(a)*r,0,Math.sin(a)*r);m.rotation.set(0,a,Math.PI/2);G.add(m);
-    var deb=[];for(var k=0;k<7;k++){var d=sph(.1,mat(fun?0xe8d27a:0x7bd36b),8);G.add(d);deb.push(d);}
-    var at=[];for(var q=0;q<4;q++){var dm=sph(.13,mat(q%2&&o.two?C.drug2:C.drug,{e:q%2&&o.two?C.drug2:C.drug,ei:.4}),8);G.add(dm);at.push(dm);}
-    B.push({m:m,bm:bm,deb:deb,at:at,p:m.position.clone(),a:a});}
-  return function(s,t,c){if(o.inflame)setE(fl.material,s<3?0x7a1020:0x0b3b36,s<3?.6:.4);
-    B.forEach(function(b,i){var vis=s===0?i<3+Math.floor(t*N+1):true;var w=1+Math.sin(c*3+i)*.05;b.m.visible=vis&&!(s===2&&t>.5)&&s!==3;
-      if(s===0){var sc=i>=3?cl((t*N+1-(i-2))*1.5):1;b.m.scale.set(w*sc,sc,sc);setE(b.bm,0,0);}
-      if(s===1)b.m.scale.set(w,1,1);
-      if(s===2){var sw=1+ease(t*2)*.35;b.m.scale.set(sw,sw,sw);setE(b.bm,0x551100,ease(t*2)*.5);}
-      b.at.forEach(function(d,k){var ang=k/4*Math.PI*2+i,tgt=new T.Vector3(b.p.x+Math.cos(ang)*.55,.5+Math.sin(ang)*.3,b.p.z+Math.sin(ang)*.55);
-        if(s===1){var e=ease(t*1.4-k*.08);d.visible=true;d.position.set(lerp(b.p.x*2.2,tgt.x,e),lerp(5,tgt.y,e),lerp(b.p.z*2.2,tgt.z,e));}
-        else if(s===2){d.visible=t<.5;d.position.copy(tgt);}else if(s===3){d.visible=true;d.position.set(tgt.x+Math.sin(c+k)*.4,1.2+Math.sin(c*1.3+k+i)*.5,tgt.z);}else d.visible=false;});
-      b.deb.forEach(function(d,k){var on=s===2&&t>.5;d.visible=on;if(on){var e=(t-.5)*2,a=k/7*Math.PI*2;d.position.set(b.p.x+Math.cos(a)*e*1.8,e*1.2*rnd(k+i),b.p.z+Math.sin(a)*e*1.8);d.scale.setScalar(1-e*.8);}});});};};
-TYPES.bacteria.legend=function(o){var l=[[0x7bd36b,'Bacteria']];if(o.fungus)l.push([0xe8d27a,'Fungi']);l.push([C.drug,o.drug]);if(o.two)l.push([C.drug2,o.drug2]);return l;};
+TYPES.enzyme=function(G,o){var em=gloss(0x8f7dff,{e:0x2b1d8a,ei:.2}),E=blob(1.45,.12,2.2,2,em,5);G.add(E);
+  var hm=gloss(0xb8adff,{r:.3});for(var h=0;h<5;h++){var hx=new T.Mesh(helixGeo(1.5),hm),a=h/5*Math.PI*2+.6;hx.position.set(Math.cos(a)*.5+.25,Math.sin(a)*1.2,Math.cos(a*1.3)*1.25);hx.rotation.set(a,a*.7,.4);hx.scale.setScalar(1.15);E.add(hx);}
+  var site=new T.Mesh(new T.TorusGeometry(.48,.12,12,32),gloss(0x5d4cd6,{e:0x5d4cd6,ei:.3}));site.rotation.y=Math.PI/2;site.position.x=-1.38;G.add(site);var sg=glow(0xb8a6ff,1.6,.4);sg.position.x=-1.5;G.add(sg);
+  var dr=mol(C.drug,0xffffff,7,1.1,5,.55);G.add(dr);var cof=[];for(var k=0;k<6;k++){var cm=mol(C.drug,0xffffff,3,.8,k*13+1,.5);G.add(cm);cof.push(cm);}
+  var P=[],sc=o.subC||C.blue,pc=o.proC||C.bad;for(var i=0;i<14;i++){var a=mol(sc,0xffffff,4,.75,i*3+1,.35),b=mol(pc,0xffffff,3,.7,i*5+2,.45);G.add(a);G.add(b);P.push({a:a,b:b,off:i/14,y:(rnd(i)-.5)*2.4,z:(rnd(i+7)-.5)*2.4});}
+  var assist=o.mode==='assist',fl=glow(C.white,3,0);fl.position.x=-1.5;G.add(fl);
+  return {u:function(s,t,c){E.rotation.y=Math.sin(c*.3)*.25;
+      if(!assist){var dx=s===0?-8:s===1?lerp(-6,-1.55,ease(t*1.4)):-1.55;dr.position.set(dx,s===1?lerp(2.5,0,ease(t*1.4)):0,0);dr.visible=s>=1;dr.rotation.x=c*.5;cof.forEach(function(m){m.visible=false;});}
+      else{dr.visible=false;cof.forEach(function(m,i){var a=i/6*Math.PI*2+c*.25,r=s===0?7:s===1?lerp(7,1.6,ease(t*1.5-i*.05)):1.6;m.visible=s>=1;m.position.set(Math.cos(a)*r*.6-.2,Math.sin(a)*r,Math.sin(a*1.7)*.8+Math.cos(a)*r*.5);m.rotation.y=c+i;});}
+      var blocked=!assist&&(s>=2||(s===1&&t>.75)),rate=assist?(s===0?.035:s===1?.08:.2):.16,conv=false;
+      setE(em,assist&&s>=1?C.good:(blocked?C.drug:0x2b1d8a),assist&&s>=1?.25+.15*Math.sin(c*4):(blocked?.18:.2));sg.material.color.setHex(blocked?C.drug:(assist&&s>=1?C.good:0xb8a6ff));
+      P.forEach(function(p,i){var u=(c*rate+p.off)%1;
+        if(blocked){p.b.visible=false;p.a.visible=true;var bx=-2.15-Math.abs(Math.sin(c*1.3+i*1.7))*4.8;p.a.position.set(bx,p.y*cl((-bx-1.6)/3),p.z*cl((-bx-1.6)/3));p.a.rotation.set(c+i,c*.7,0);return;}
+        if(u<.45){var x=lerp(-8,-1.6,u/.45);p.a.visible=true;p.b.visible=false;p.a.position.set(x,p.y*cl((-x-1.6)/3),p.z*cl((-x-1.6)/3));p.a.rotation.set(c+i,c*.7,0);}
+        else if(u<.55){p.a.visible=p.b.visible=false;conv=true;}
+        else{var x2=lerp(1.6,8,(u-.55)/.45);p.b.visible=true;p.a.visible=false;p.b.position.set(x2,p.y*cl((x2-1.6)/3),p.z*cl((x2-1.6)/3));p.b.rotation.set(c*1.3+i,c,0);}});
+      fl.material.opacity=conv?.5:fl.material.opacity*.9;fl.scale.setScalar(conv?2.6:2.2);},
+    L:[lab(E,o.enz,[0,1,2,3]),lab(function(){for(var i=0;i<P.length;i++)if(P[i].a.visible&&P[i].a.position.x<-2.5)return P[i].a;},o.sub,[0,2]),lab(function(){for(var i=0;i<P.length;i++)if(P[i].b.visible&&P[i].b.position.x>2.5)return P[i].b;},o.pro,[0,2,3]),lab(function(){return assist?cof[0]:dr;},o.drug,[1,2,3])],
+    shots:[[V(0,.35,1),1,V(0,0,0)],[V(-.55,.35,1),.58,V(-1.8,0,0)],[V(-.4,.2,1),.38,V(-1.6,0,0)],[V(.35,.6,1),.95,V(0,0,0)]]};};
+HEAD.enzyme=['The enzyme at work','The drug arrives','The enzyme is blocked','The result'];HEAD.enzymeA=['Slow conversion','Helpers arrive','Conversion speeds up','The result'];
 
-// Free radicals attack a cell, antioxidants neutralise them
-TYPES.radicals=function(G,o){var cm=mat(0x6ad3ff,{op:.42,r:.2}),cell=sph(2,cm,40);G.add(cell);G.add(sph(.8,mat(0x3a7bd5,{r:.3}),24));
-  var R=[],spots=[];for(var i=0;i<14;i++){var r=new T.Mesh(g('ico',function(){return new T.IcosahedronGeometry(.2,0);}),mat(C.bad,{e:C.bad,ei:.6}));var a=sph(.21,mat(C.gold,{e:C.gold,ei:.35}),12);G.add(r);G.add(a);R.push({r:r,a:a});
-    var sp=sph(.16,mat(0x3a2a35),8);var th=rnd(i)*Math.PI*2,ph=Math.acos(2*rnd(i+3)-1);sp.position.set(2*Math.sin(ph)*Math.cos(th),2*Math.cos(ph),2*Math.sin(ph)*Math.sin(th));G.add(sp);spots.push(sp);}
-  function rp(i,c){var a=c*(.5+i*.04)+i*.9,r=3.1+1.1*Math.sin(c*1.6+i*2.1);return new T.Vector3(Math.cos(a)*r,Math.sin(c*.8+i)*1.6,Math.sin(a)*r);}
-  return function(s,t,c){var dmg=s===0?t:s===1?1:s===2?1-t:0;spots.forEach(function(p,i){p.visible=i<dmg*14;});
-    cm.color.setHex(s>=3?0x7fe6ff:(s===2?0x6ad3ff:0x8f8aa8));setE(cm,s>=3?0x0c6a7a:0,s>=3?.35+.15*Math.sin(c*2):0);
-    R.forEach(function(q,i){var p=rp(i,c);
-      if(s<=1){q.r.visible=true;q.r.position.copy(p);q.r.rotation.set(c*2+i,c,0);}
-      if(s===0)q.a.visible=false;
-      if(s===1){q.a.visible=true;var st=new T.Vector3(Math.cos(i)*8,Math.sin(i*2)*3,Math.sin(i)*8);q.a.position.lerpVectors(st,p,ease(t*1.3-i*.02));}
-      if(s===2){var out=p.clone().multiplyScalar(1+ease(t)*.8);q.r.position.copy(out);q.a.position.copy(out).add(new T.Vector3(.2,.1,0));var k=1-ease(t*1.2);q.r.scale.setScalar(Math.max(.01,k));q.a.scale.setScalar(Math.max(.01,k));q.r.visible=q.a.visible=k>.02;}
-      if(s===3){q.r.visible=false;q.a.visible=true;q.a.scale.setScalar(.8);var a=c*.4+i/14*Math.PI*2;q.a.position.set(Math.cos(a)*2.8,Math.sin(a*2)*.6,Math.sin(a)*2.8);}
-      if(s<2){q.r.scale.setScalar(1);q.a.scale.setScalar(1);}});};};
-TYPES.radicals.legend=function(o){return [[C.bad,'Free radicals'],[0x6ad3ff,o.cell||'Body cell'],[C.gold,o.drug]];};
+TYPES.bacteria=function(G,o){var floor=new T.InstancedMesh(gg('tc',function(){return noisy(new T.SphereGeometry(.6,24,16),.12,3,5);}),gloss(o.inflame?0xd77b8a:0xc98fa0,{r:.45}),70),ob=new T.Object3D(),k=0;
+  for(var r=0;r<7;r++)for(var q=0;q<10;q++){if(k>=70)break;ob.position.set(-5.4+q*1.2+(r%2)*.6,-1.05,-4+r*1.15);ob.scale.set(1,.45,1);ob.rotation.y=rnd(k)*3;ob.updateMatrix();floor.setMatrixAt(k++,ob.matrix);}G.add(floor);
+  var inf=glow(0xff2a40,14,0);inf.position.y=-.6;G.add(inf);
+  var B=[],N=o.fungus?9:7,bg=gg('bac',function(){return noisy(new T.CapsuleGeometry(.4,1.25,8,18),.04,6,2);});
+  for(var i=0;i<N;i++){var fun=o.fungus&&i>=6,bm=gloss(fun?0xe9cf6a:0x6fd36b,{r:.35,e:fun?0x3a3000:0x0d3a10,ei:.3}),m=fun?blob(.55,.08,4,i,bm,3):new T.Mesh(bg,bm);
+    if(!fun){var fp=[];for(var j=0;j<14;j++)fp.push(V(Math.sin(j*.9)*.18,-.95-j*.12,Math.cos(j*.9)*.18));var fg=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(fp),30,.025,5,false),mat(0xa8e6a0));m.add(fg);}
+    else{var bud=sph(.25,bm,14);bud.position.set(.5,.35,0);m.add(bud);}
+    var a=i/N*Math.PI*2+.3,rr=i%2?3.5:1.9;m.position.set(Math.cos(a)*rr,0,Math.sin(a)*rr);m.rotation.set(0,a,Math.PI/2);G.add(m);
+    var deb=[];for(var d=0;d<8;d++){var dd=sph(.09,bm,8);G.add(dd);deb.push(dd);}var fx=glow(0xfff2c0,2.5,0);fx.position.copy(m.position);G.add(fx);
+    var at=[];for(var q2=0;q2<4;q2++){var dm=mol(q2%2&&o.two?C.drug2:C.drug,0xffffff,3,.75,i*4+q2,.5);G.add(dm);at.push(dm);}
+    B.push({m:m,bm:bm,deb:deb,at:at,fx:fx,p:m.position.clone(),a:a});}
+  return {u:function(s,t,c){inf.material.opacity=o.inflame?(s<3?.35:.05):0;
+      B.forEach(function(b,i){var vis=s===0?i<3+Math.floor(t*N+1):true,w=1+Math.sin(c*3+i)*.05;b.m.visible=vis&&!(s===2&&t>.5)&&s!==3;b.m.rotation.x=Math.sin(c*.7+i)*.2;
+        if(s===0){var sc=i>=3?cl((t*N+1-(i-2))*1.5):1;b.m.scale.set(w*sc,sc,sc);setE(b.bm,0x0d3a10,.3);}
+        if(s===1){b.m.scale.set(w,1,1);setE(b.bm,0x0d3a10,.3);}
+        if(s===2){var sw=1+ease(t*2)*.35;b.m.scale.set(sw,sw,sw);setE(b.bm,0x661100,ease(t*2)*.6);}
+        b.fx.material.opacity=s===2&&t>.45&&t<.75?Math.sin((t-.45)/.3*Math.PI):0;
+        b.at.forEach(function(d,k){var ang=k/4*Math.PI*2+i,tg=V(b.p.x+Math.cos(ang)*.6,.45+Math.sin(ang)*.35,b.p.z+Math.sin(ang)*.6);d.rotation.y=c+k;
+          if(s===1){var e=ease(t*1.4-k*.08);d.visible=true;d.position.set(lerp(b.p.x*2.2,tg.x,e),lerp(5,tg.y,e),lerp(b.p.z*2.2,tg.z,e));}
+          else if(s===2){d.visible=t<.5;d.position.copy(tg);}else if(s===3){d.visible=true;d.position.set(tg.x+Math.sin(c+k)*.4,1.1+Math.sin(c*1.3+k+i)*.5,tg.z);}else d.visible=false;});
+        b.deb.forEach(function(d,k){var on=s===2&&t>.5;d.visible=on;if(on){var e=(t-.5)*2,a=k/8*Math.PI*2;d.position.set(b.p.x+Math.cos(a)*e*2,e*1.3*rnd(k+i)-.2,b.p.z+Math.sin(a)*e*2);d.scale.setScalar(1-e*.8);}});});},
+    L:[lab(B[0].m,'Bacteria',[0,1,2]),o.fungus?lab(B[6].m,'Fungi',[0,1]):null,lab(B[0].at[0],o.drug,[1]),o.two?lab(B[1].at[1],o.drug2,[1]):null,lab(B[0].fx,'Cell wall breaks',[2])].filter(Boolean),
+    shots:[[V(0,.7,1),.9,V(0,0,0)],[V(.5,.5,1),.6,V(1.4,0,.8)],[V(.3,.4,1),.42,V(1.9,0,.2)],[V(-.3,.9,1),.95,V(0,0,0)]]};};
+HEAD.bacteria=['The infection','The drug attacks','Bacteria burst','Infection cleared'];
 
-// Nerve: myelin repair (o.repair) and calming overactive endings (o.calm)
-TYPES.nerve=function(G,o){var ax=new T.Mesh(new T.CylinderGeometry(.3,.3,12.6,20),mat(0xf2c6a0,{r:.5}));ax.rotation.z=Math.PI/2;G.add(ax);
-  var body=sph(1.1,mat(0xf0b48c,{r:.5}),28);body.position.x=-7;G.add(body);for(var d=0;d<5;d++){var dn=new T.Mesh(new T.CylinderGeometry(.08,.16,1.6,8),mat(0xf0b48c));var a=d/5*Math.PI*2;dn.position.set(-7-Math.cos(a)*1.2*.6,Math.sin(a)*1.3,Math.cos(a+1)*.6);dn.rotation.z=a+Math.PI/2;G.add(dn);}
-  var term=sph(.6,mat(0xf0b48c),20);term.position.x=6.6;G.add(term);
-  var dmg=[1,3,4,6],S=[];for(var i=0;i<8;i++){var mm=mat(C.white,{r:.6}),m=caps(.55,.75,mm);m.rotation.z=Math.PI/2;m.position.x=-5.1+i*1.45;G.add(m);S.push({m:m,mm:mm,d:dmg.indexOf(i)>=0});}
-  var pulse=sph(.38,new T.MeshBasicMaterial({color:C.gold}),16);G.add(pulse);
-  var sp=[];for(var k=0;k<14;k++){var q=sph(.1,new T.MeshBasicMaterial({color:C.bad}),8);G.add(q);sp.push(q);}
-  var P1=[],P2=[];for(var j=0;j<8;j++){var a1=sph(.16,mat(C.drug,{e:C.drug,ei:.4}),10);G.add(a1);P1.push(a1);var a2=sph(.15,mat(C.blue,{e:C.blue,ei:.4}),10);G.add(a2);P2.push(a2);}
-  return function(s,t,c){var heal=s<2?0:s===2?ease(t*1.3):1;
-    S.forEach(function(q){var k=q.d?lerp(.35,1,heal):1;q.m.scale.set(k,k,k);q.mm.color.setHex(q.d&&heal<.6?0x9a8f86:C.white);});
-    var spd=s>=2?.55:.22,u=(c*spd)%1;pulse.position.x=lerp(-6.4,6.4,s<2?Math.pow(u,1.6):u);pulse.visible=s>=2||Math.sin(c*20)>-.4;
-    var calmK=o.calm?(s===0?1:s===1?1-ease(t)*.85:.15):(s<2?1:.2);
-    sp.forEach(function(q,k){var ph=(c*1.4+k/14)%1,a=k*2.4;q.visible=rnd(k)<calmK;q.position.set(6.6+Math.cos(a)*(.7+ph*1.8),Math.sin(a)*(.7+ph*1.8),Math.sin(a*1.3)*.6);q.scale.setScalar(1-ph);});
-    P1.forEach(function(m,j){var a=j/8*Math.PI*2+c*.3,tg=new T.Vector3(6.6+Math.cos(a)*.75,Math.sin(a)*.75,Math.sin(a*2)*.3);m.visible=!!o.calm&&s>=1;if(s===1)m.position.lerpVectors(new T.Vector3(3,4,2),tg,ease(t*1.5-j*.05));else m.position.copy(tg);});
-    P2.forEach(function(m,j){var seg=S[dmg[j%4]].m.position,tg=new T.Vector3(seg.x+(j<4?-.3:.3),.62,0);m.visible=!!o.repair&&s>=2;if(s===2)m.position.lerpVectors(new T.Vector3(seg.x,4.5,1),tg,ease(t*1.5-j*.06));else m.position.copy(tg);});};};
-TYPES.nerve.legend=function(o){var l=[[C.white,'Myelin sheath'],[C.gold,'Nerve signal'],[C.bad,'Pain signals']];if(o.calm)l.push([C.drug,o.drug]);if(o.repair)l.push([C.blue,o.drug2]);return l;};
+TYPES.radicals=function(G,o){var cm=gloss(0x6fd2ff,{op:.5,r:.15,e:0x062a3a,ei:.4}),cell=blob(2.05,.025,1.4,3,cm,5);G.add(cell);var nuc=blob(.8,.1,3,4,gloss(0x3a6fd5,{e:0x0a1a50,ei:.3}),4);G.add(nuc);
+  for(var mi=0;mi<6;mi++){var mt=caps(.14,.38,gloss(0xff9a5a,{e:0x401800,ei:.3}));var a=mi*1.05;mt.position.set(Math.cos(a)*1.25,Math.sin(a*1.7)*.8,Math.sin(a)*1.25);mt.rotation.set(a,a*2,0);G.add(mt);}
+  var halo=glow(0x6fd2ff,7,.0);G.add(halo);var R=[],spots=[];
+  for(var i=0;i<14;i++){var r=new T.Mesh(gg('rad',function(){return new T.OctahedronGeometry(.17,0);}),gloss(C.bad,{e:C.bad,ei:.7}));r.add(glow(C.bad,.9,.6));var an=mol(C.gold,0xffffff,4,.8,i*5+1,.55);G.add(r);G.add(an);
+    var fx=glow(C.white,1.4,0);G.add(fx);R.push({r:r,a:an,fx:fx});
+    var sp=blob(.16,.2,8,i,mat(0x3a2232,{r:.8}),1);var th=rnd(i)*Math.PI*2,ph=Math.acos(2*rnd(i+3)-1);sp.position.set(2.02*Math.sin(ph)*Math.cos(th),2.02*Math.cos(ph),2.02*Math.sin(ph)*Math.sin(th));G.add(sp);spots.push(sp);}
+  function rp(i,c){var a=c*(.5+i*.04)+i*.9,r=3.1+1.1*Math.sin(c*1.6+i*2.1);return V(Math.cos(a)*r,Math.sin(c*.8+i)*1.6,Math.sin(a)*r);}
+  return {u:function(s,t,c){var dmg=s===0?t:s===1?1:s===2?1-t:0;spots.forEach(function(p,i){p.visible=i<dmg*14;});
+      cm.color.setHex(s>=3?0x86ecff:(s===2?0x6fd2ff:0x9a8fb4));halo.material.opacity=s>=3?.35+.1*Math.sin(c*2):0;cell.rotation.y=c*.1;
+      R.forEach(function(q,i){var p=rp(i,c);q.fx.material.opacity*=.85;
+        if(s<=1){q.r.visible=true;q.r.position.copy(p);q.r.rotation.set(c*2+i,c,0);q.r.scale.setScalar(1);q.a.scale.setScalar(1);}
+        if(s===0)q.a.visible=false;
+        if(s===1){q.a.visible=true;q.a.position.lerpVectors(V(Math.cos(i)*9,Math.sin(i*2)*3,Math.sin(i)*9),p,ease(t*1.3-i*.02));}
+        if(s===2){var out=p.clone().multiplyScalar(1+ease(t)*.7);q.r.position.copy(out);q.a.position.copy(out).add(V(.22,.1,0));var k=1-ease(t*1.2);q.r.scale.setScalar(Math.max(.01,k));q.a.scale.setScalar(Math.max(.01,k));q.r.visible=q.a.visible=k>.02;
+          if(t>.15&&t<.3){q.fx.position.copy(out);q.fx.material.opacity=.8;}}
+        if(s===3){q.r.visible=false;q.a.visible=true;q.a.scale.setScalar(.8);var a=c*.35+i/14*Math.PI*2;q.a.position.set(Math.cos(a)*2.9,Math.sin(a*2)*.6,Math.sin(a)*2.9);q.a.rotation.y=c;}});},
+    L:[lab(R[0].r,'Free radical',[0,1]),lab(R[1].a,o.drug,[1,2,3]),lab(spots[0],'Oxidative damage',[0]),lab(nuc,o.cell||'Body cell',[0,3])],
+    shots:[[V(0,.3,1),1,V(0,0,0)],[V(.6,.3,1),.7,V(1,0,1)],[V(.3,.5,1),.5,V(1.5,0,1.5)],[V(-.4,.5,1),.85,V(0,0,0)]]};};
+HEAD.radicals=['Oxidative stress','Antioxidants arrive','Radicals neutralised','The cell is protected'];
 
-// Bone matrix strengthening
-TYPES.bone=function(G,o){var nodes=[];for(var x=0;x<5;x++)for(var y=0;y<3;y++)for(var z=0;z<3;z++)nodes.push(new T.Vector3(-3.2+x*1.6+(rnd(x*9+y*3+z)-.5)*.9,-.6+y*1.3+(rnd(x+y*7+z*3)-.5)*.7,-1.6+z*1.6+(rnd(x*5+z+y)-.5)*.8));
-  var bm=mat(0xd8cfc0,{r:.6}),E=[];nodes.forEach(function(a,i){nodes.forEach(function(b,j){if(j<=i||a.distanceTo(b)>2.05)return;var len=a.distanceTo(b),m=new T.Mesh(g('bs',function(){return new T.CylinderGeometry(1,1,1,8);}),bm);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());G.add(m);E.push({m:m,len:len,weak:rnd(i*31+j)<.45});});});
-  nodes.forEach(function(n){var k=sph(.17,bm,10);k.position.copy(n);G.add(k);});
-  var gate=new T.Mesh(new T.BoxGeometry(9,.08,5),mat(0xf2a7a0,{op:.35}));gate.position.y=-2.4;G.add(gate);
-  var P=[];for(var i=0;i<34;i++){var vd=i<9,m=sph(vd?.15:.12,mat(vd?C.gold:C.white,{e:vd?C.gold:0xffffff,ei:vd?.5:.25}),10);G.add(m);P.push({m:m,vd:vd,n:nodes[i%nodes.length],x:(rnd(i)-.5)*8,z:(rnd(i+4)-.5)*4});}
-  return function(s,t,c){var den=s<2?0:s===2?ease(t):1;E.forEach(function(e){var r=e.weak?lerp(.025,.12,den):lerp(.07,.13,den);e.m.scale.set(r,e.len,r);});bm.color.setHex(den>.5?0xf1e7d3:0xcfc4b4);setE(gate.material,s===1?0xffb38a:0,s===1?.4:0);
-    P.forEach(function(p,i){if(s===0){p.m.visible=false;return;}p.m.visible=!(p.vd&&s>=2);
-      if(s===1){var y=p.vd?lerp(-5,-2.4,ease(t*1.5)):lerp(-5,-1.6,ease(t*1.3-.25));p.m.position.set(p.x,y+Math.sin(c*2+i)*.05,p.z);}
-      else{var e=s===2?ease(t*1.4-(i%10)*.03):1;p.m.position.set(lerp(p.x,p.n.x,e),lerp(-1.6,p.n.y,e),lerp(p.z,p.n.z,e));}});};};
-TYPES.bone.legend=function(o){return [[0xd8cfc0,'Bone matrix'],[C.gold,o.d3||'Vitamin D3'],[C.white,o.drug||'Calcium']];};
+TYPES.nerve=function(G,o){var nm=gloss(0xf2c19a,{r:.35,e:0x3a1a08,ei:.2}),body=blob(1.15,.14,2.5,6,nm,4);body.position.x=-7;G.add(body);
+  for(var d=0;d<7;d++){var pts=[],a=d/7*Math.PI*2;for(var j=0;j<6;j++)pts.push(V(-7-Math.cos(a)*(1+j*.35)*(a>1.2&&a<5?1:.4),Math.sin(a)*(1+j*.35)+Math.sin(j+d)*.2,Math.cos(a+d)*(.4+j*.15)));G.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,.09,6,false),nm));}
+  var path=new T.CatmullRomCurve3([V(-6.2,0,0),V(-3,.25,.2),V(0,-.1,0),V(3,.2,-.2),V(6.4,0,0)]);G.add(new T.Mesh(new T.TubeGeometry(path,80,.26,10,false),nm));
+  var term=blob(.6,.15,4,8,nm,3);term.position.x=6.7;G.add(term);var tg=glow(C.bad,3,0);tg.position.x=6.9;G.add(tg);
+  var dmg=[1,3,4,6],S=[];for(var i=0;i<8;i++){var mm=gloss(C.white,{r:.2}),m=caps(.52,.72,mm),u=.07+i*.118,p=path.getPointAt(u),tn=path.getTangentAt(u);m.position.copy(p);m.quaternion.setFromUnitVectors(V(0,1,0),tn);G.add(m);S.push({m:m,mm:mm,d:dmg.indexOf(i)>=0});}
+  var pulse=glow(C.gold,1.6,1),pc=sph(.2,mat(C.gold,{e:C.gold,ei:1}),12);pulse.add(pc);G.add(pulse);
+  var sp=[];for(var k=0;k<14;k++){var q=glow(C.bad,.55,.9);G.add(q);sp.push(q);}
+  var P1=[],P2=[];for(var j2=0;j2<8;j2++){var a1=mol(C.drug,0xffffff,3,.8,j2*3+1,.5);G.add(a1);P1.push(a1);var a2=mol(C.blue,0xffffff,4,.8,j2*7+2,.5);G.add(a2);P2.push(a2);}
+  return {u:function(s,t,c){var heal=s<2?0:s===2?ease(t*1.3):1;
+      S.forEach(function(q){var k=q.d?lerp(.3,1,heal):1;q.m.scale.set(k,1,k);q.mm.color.setHex(q.d&&heal<.6?0x9c8f86:C.white);setE(q.mm,q.d&&s===2?C.blue:0,q.d&&s===2?.35*(1-t):0);});
+      var spd=s>=2?.5:.2,u=(c*spd)%1,uu=s<2?Math.pow(u,1.6):u;pulse.position.copy(path.getPointAt(cl(uu)));pulse.visible=s>=2||Math.sin(c*20)>-.4;pulse.material.opacity=s>=2?1:.6;
+      var calmK=o.calm?(s===0?1:s===1?1-ease(t)*.85:.12):(s<2?1:.15);tg.material.opacity=.5*calmK;
+      sp.forEach(function(q,k){var ph=(c*1.4+k/14)%1,a=k*2.4;q.visible=rnd(k)<calmK;q.position.set(6.8+Math.cos(a)*(.7+ph*1.9),Math.sin(a)*(.7+ph*1.9),Math.sin(a*1.3)*.6);q.scale.setScalar(.55*(1-ph)+.05);});
+      P1.forEach(function(m,j){var a=j/8*Math.PI*2+c*.3,tgt=V(6.7+Math.cos(a)*.8,Math.sin(a)*.8,Math.sin(a*2)*.35);m.visible=!!o.calm&&s>=1;m.rotation.y=c+j;if(s===1)m.position.lerpVectors(V(3,4,2),tgt,ease(t*1.5-j*.05));else m.position.copy(tgt);});
+      P2.forEach(function(m,j){var seg=S[dmg[j%4]].m.position,tgt=V(seg.x+(j<4?-.3:.3),seg.y+.62,0);m.visible=!!o.repair&&s>=2;m.rotation.y=c+j;if(s===2)m.position.lerpVectors(V(seg.x,4.5,1),tgt,ease(t*1.5-j*.06));else m.position.copy(tgt);});},
+    L:[lab(S[1].m,function(s){return s<2?'Damaged myelin':'Myelin repaired';},[0,2,3]),lab(S[5].m,'Myelin sheath',[0]),lab(term,'Pain signals',[0]),o.calm?lab(P1[0],o.drug,[1]):null,o.repair?lab(P2[1],o.drug2,[2]):null,lab(pulse,'Nerve signal',[3])].filter(Boolean),
+    shots:[[V(0,.35,1),1,V(0,0,0)],[V(.5,.25,1),.42,V(5.6,0,0)],[V(-.2,.35,1),.45,V(-1.5,0,0)],[V(.2,.55,1),.95,V(0,0,0)]]};};
+HEAD.nerve=['A damaged nerve','Calming pain signals','Repairing the myelin','Healthy signalling'];
 
-// Blood vessel: 'iron' (RBC loading), 'platelet' (anti-aggregation), 'widen' (vasodilation)
-TYPES.vessel=function(G,o){var V=tube(1.7,15,0xc0475a,.2),mode=o.mode;G.add(V);var wall=tube(1.75,15,0x7a1f30,.12);G.add(wall);
-  var F=[],plaque=null,X=[];var n=mode==='iron'?18:mode==='platelet'?22:26;
-  for(var i=0;i<n;i++){var m;if(mode==='platelet'){m=new T.Mesh(g('pl',function(){return new T.CylinderGeometry(.2,.2,.07,14);}),mat(0xc9b6ff,{e:0x8a6cff,ei:.15}));}else{m=sph(.38,mat(0xf3b0b8,{r:.45}),18);m.scale.set(1,.42,1);}
+TYPES.bone=function(G,o){var nodes=[];for(var x=0;x<5;x++)for(var y=0;y<3;y++)for(var z=0;z<3;z++)nodes.push(V(-3.2+x*1.6+(rnd(x*9+y*3+z)-.5)*.9,-.4+y*1.3+(rnd(x+y*7+z*3)-.5)*.7,-1.6+z*1.6+(rnd(x*5+z+y)-.5)*.8));
+  var bm=gloss(0xe8dcc6,{r:.5}),E=[];nodes.forEach(function(a,i){nodes.forEach(function(b,j){if(j<=i||a.distanceTo(b)>2.05)return;var len=a.distanceTo(b),m=new T.Mesh(gg('bs',function(){return new T.CylinderGeometry(1,1,1,10);}),bm);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize());G.add(m);E.push({m:m,len:len,weak:rnd(i*31+j)<.45});});});
+  var NS=[];nodes.forEach(function(n,i){var k=blob(.2,.2,6,i%5,bm,2);k.position.copy(n);G.add(k);NS.push(k);});
+  var gate=new T.Mesh(gg('gate',function(){return noisy(new T.BoxGeometry(10,.25,5.2,30,2,14),.06,2,2);}),gloss(0xf09a9a,{op:.5,r:.4}));gate.position.y=-2.6;G.add(gate);var gw=glow(0xffb38a,9,0);gw.position.y=-2.5;G.add(gw);
+  var P=[];for(var i=0;i<34;i++){var vd=i<9,m=vd?mol(C.gold,0xffffff,3,.75,i*3,.6):sph(.12,gloss(0xffffff,{e:0xbfd8ff,ei:.5}),12);if(!vd)m.add(glow(0xcfe3ff,.6,.6));G.add(m);P.push({m:m,vd:vd,n:nodes[i%nodes.length],x:(rnd(i)-.5)*8,z:(rnd(i+4)-.5)*4});}
+  return {u:function(s,t,c){var den=s<2?0:s===2?ease(t):1;E.forEach(function(e){var r=e.weak?lerp(.025,.13,den):lerp(.07,.14,den);e.m.scale.set(r,e.len,r);});bm.color.setHex(den>.5?0xf5ead6:0xcfc2ae);setE(bm,0x40301a,den*.2);gw.material.opacity=s===1?.35:0;
+      P.forEach(function(p,i){if(s===0){p.m.visible=false;return;}p.m.visible=!(p.vd&&s>=2);p.m.rotation.y=c+i;
+        if(s===1){var y=p.vd?lerp(-6,-2.6,ease(t*1.5)):lerp(-6,-1.6,ease(t*1.3-.25));p.m.position.set(p.x,y+Math.sin(c*2+i)*.05,p.z);}
+        else{var e=s===2?ease(t*1.4-(i%10)*.03):1;p.m.position.set(lerp(p.x,p.n.x,e),lerp(-1.6,p.n.y,e),lerp(p.z,p.n.z,e));}});},
+    L:[lab(NS[22],function(s){return s<2?'Porous bone':'Dense bone';},[0,3]),lab(gate,'Gut wall',[1]),lab(P[0].m,o.d3||'Vitamin D3',[1]),lab(P[12].m,o.drug||'Calcium',[1,2])],
+    shots:[[V(0,.35,1),1,V(0,.4,0)],[V(.2,-.05,1),.7,V(0,-2,0)],[V(.4,.35,1),.55,V(.5,.6,0)],[V(-.4,.5,1),.95,V(0,.4,0)]]};};
+HEAD.bone=['Weak, porous bone','Better calcium absorption','Calcium laid into bone','Stronger bone'];
+
+TYPES.vessel=function(G,o){var mode=o.mode,W=tubeWall(1.75,16,0xc0475a,.24);G.add(W);var F=[],plaque=null,X=[],n=mode==='iron'?20:mode==='platelet'?22:26;
+  var rbcG=gg('rbc',function(){var p=[];for(var i=0;i<=16;i++){var u=i/16,r=u*.42,h=.06+.1*Math.pow(Math.sin(u*Math.PI*.95),1)*(u>.35?1:.45);p.push(new T.Vector2(r,h));}for(var j=16;j>=0;j--){var u2=j/16;p.push(new T.Vector2(u2*.42,-(.06+.1*Math.sin(u2*Math.PI*.95)*(u2>.35?1:.45))));}return new T.LatheGeometry(p,28);});
+  for(var i=0;i<n;i++){var m;if(mode==='platelet')m=blob(.2,.35,6,i%4,gloss(0xc9b6ff,{e:0x5a3cff,ei:.2}),2);else{m=new T.Mesh(rbcG,gloss(0xf2a0aa,{r:.3}));}
     G.add(m);F.push({m:m,off:rnd(i),y:(rnd(i+2)-.5)*2.1,z:(rnd(i+6)-.5)*2.1,stuck:mode==='platelet'&&i<11});}
-  if(mode==='platelet'){plaque=sph(1,mat(0xe9c46a,{r:.7}),24);plaque.scale.set(1.9,.75,1.2);plaque.position.set(0,-1.55,0);G.add(plaque);}
-  for(var k=0;k<16;k++){var d=sph(.12,mat(mode==='iron'?0xc0601a:(k%2&&o.two?C.drug2:C.drug),{e:mode==='iron'?0x803000:(k%2&&o.two?C.drug2:C.drug),ei:.4}),8);G.add(d);X.push(d);}
-  return function(s,t,c){var R=1;if(mode==='widen'){R=s<2?.62+Math.sin(c*3)*.03:s===2?lerp(.62,1,ease(t)):1;V.scale.set(1,R,R);wall.scale.set(1,R,R);}
-    var spd=mode==='widen'?(s<2?.04:.11):.08;
-    F.forEach(function(f,i){var u=(c*spd+f.off)%1,x=lerp(-7.3,7.3,u),y=f.y*R*.75,z=f.z*R*.75;
-      if(mode==='iron'){f.m.visible=s>=2||i<12;var load=s<2?0:s===2?ease(t*1.4-i*.02):1;f.m.material.color.setRGB(lerp(.95,.82,load),lerp(.69,.12,load),lerp(.72,.18,load));}
-      if(mode==='platelet'&&f.stuck){var free=s<2?0:s===2?ease(t*1.3-i*.04):1,cx=Math.cos(i*1.9)*1.3,cy=-.85+rnd(i)*.55,cz=Math.sin(i*1.9)*.7;
-        if(free<1){x=lerp(cx,x,free);y=lerp(cy,y,free);z=lerp(cz,z,free);}}
-      f.m.position.set(x,y,z);f.m.rotation.set(c+i,c*.5+i,0);});
-    if(plaque){var sh=o.two&&s>=2?lerp(1,.75,s===2?ease(t):1):1;plaque.scale.set(1.9*sh,.75*sh,1.2*sh);}
-    X.forEach(function(d,k){if(s===0){d.visible=false;return;}d.visible=true;
-      if(mode==='iron'){var tg=F[k%12].m.position;if(s===1){d.position.set(lerp(-7+k*.9,-6+k*.9,t),lerp(1.65,.4*Math.sin(k),ease(t)),Math.cos(k)*.5);}else{d.visible=s===2&&t<.6;d.position.lerp(tg,.15);}}
-      else{var tgt=F[k%F.length].m.position;if(s===1){var u=(c*.1+k/16)%1;d.position.set(lerp(-7.3,7.3,u),Math.sin(k*2)*.8,Math.cos(k*3)*.8);}else{d.position.set(tgt.x+.22,tgt.y+.12,tgt.z);}}});};};
-TYPES.vessel.legend=function(o){if(o.mode==='iron')return [[0xf3b0b8,'Pale red cells'],[0xd01f2e,'Haemoglobin-rich red cells'],[0xc0601a,o.drug]];
-  if(o.mode==='platelet'){var l=[[0xc9b6ff,'Platelets'],[0xe9c46a,'Plaque'],[C.drug,o.drug]];if(o.two)l.push([C.drug2,o.drug2]);return l;}return [[0xc0475a,'Blood vessel'],[0xf3b0b8,'Blood flow'],[C.drug,o.drug]];};
+  if(mode==='platelet'){plaque=blob(1,.1,3,2,gloss(0xeac46a,{r:.5}),4);plaque.scale.set(2,.8,1.25);plaque.position.set(0,-1.55,0);G.add(plaque);for(var r2=0;r2<8;r2++){var rb=new T.Mesh(rbcG,gloss(0xd0303c,{r:.3}));G.add(rb);F.push({m:rb,off:rnd(r2+40),y:(rnd(r2+41)-.5)*2,z:(rnd(r2+42)-.5)*2,rbc:1});}}
+  for(var k=0;k<16;k++){var d=mode==='iron'?sph(.1,gloss(0xd06a1a,{e:0x803000,ei:.6}),10):mol(k%2&&o.two?C.drug2:C.drug,0xffffff,3,.75,k*3,.5);if(mode==='iron')d.add(glow(0xff9a3a,.6,.7));G.add(d);X.push(d);}
+  return {u:function(s,t,c){var R=1;if(mode==='widen'){R=s<2?.6+Math.sin(c*3)*.03:s===2?lerp(.6,1,ease(t)):1;W.scale.set(1,R,R);}
+      var spd=mode==='widen'?(s<2?.035:.1):.07;
+      F.forEach(function(f,i){var u=(c*spd+f.off)%1,x=lerp(-7.6,7.6,u),y=f.y*R*.75,z=f.z*R*.75;
+        if(mode==='iron'){f.m.visible=s>=2||i<12;var load=s<2?0:s===2?ease(t*1.4-i*.02):1;f.m.material.color.setRGB(lerp(.95,.8,load),lerp(.63,.1,load),lerp(.67,.16,load));setE(f.m.material,0x550008,load*.25);}
+        if(mode==='platelet'&&f.stuck){var free=s<2?0:s===2?ease(t*1.3-i*.04):1,cx=Math.cos(i*1.9)*1.35,cy=-.82+rnd(i)*.55,cz=Math.sin(i*1.9)*.75;if(free<1){x=lerp(cx,x,free);y=lerp(cy,y,free);z=lerp(cz,z,free);}}
+        f.m.position.set(x,y,z);f.m.rotation.set(c*.7+i,c*.5+i,Math.sin(c+i));});
+      if(plaque){var sh=o.two&&s>=2?lerp(1,.72,s===2?ease(t):1):1;plaque.scale.set(2*sh,.8*sh,1.25*sh);}
+      X.forEach(function(d,k){if(s===0){d.visible=false;return;}d.visible=true;d.rotation.y=c+k;
+        if(mode==='iron'){var tg=F[k%12].m.position;if(s===1)d.position.set(lerp(-7+k*.9,-6+k*.9,t),lerp(1.7,.4*Math.sin(k),ease(t)),Math.cos(k)*.5);else{d.visible=s===2&&t<.6;d.position.lerp(tg,.15);}}
+        else{var tgt=F[k%11].m.position;if(s===1){var u=(c*.1+k/16)%1;d.position.set(lerp(-7.6,7.6,u),Math.sin(k*2)*.8,Math.cos(k*3)*.8);}else d.position.set(tgt.x+.25,tgt.y+.15,tgt.z);}});},
+    L:mode==='iron'?[lab(F[2].m,function(s){return s<2?'Pale red cell':'Haemoglobin-rich red cell';},[0,2,3]),lab(X[3],o.drug,[1])]:mode==='platelet'?[lab(plaque,'Plaque',[0,2,3]),lab(F[1].m,function(s){return s<2?'Platelets clumping':'Platelets free';},[0,2]),lab(X[0],o.drug,[1]),o.two?lab(X[1],o.drug2,[1]):null].filter(Boolean):[lab(W,function(s){return s<2?'Narrowed vessel':'Vessel widens';},[0,2,3]),lab(X[2],o.drug,[1])],
+    shots:mode==='platelet'?[[V(0,.25,1),.9,V(0,-.3,0)],[V(.4,.3,1),.55,V(-.5,0,0)],[V(.25,.15,1),.38,V(0,-.8,0)],[V(-.3,.4,1),.95,V(0,0,0)]]:[[V(0,.3,1),.95,V(0,0,0)],[V(.4,.3,1),.55,V(-3,0,0)],[V(.3,.2,1),.4,V(0,0,0)],[V(-.3,.45,1),.95,V(0,0,0)]]};};
+HEAD.vessel={iron:['Pale, iron-poor red cells','Iron is absorbed','Haemoglobin builds up','More oxygen delivered'],platelet:['A clot is forming','The drug acts on platelets','The clot breaks up','Blood flows freely'],widen:['Narrowed vessels','The drug arrives','Vessels widen','Better blood flow']};
 
-// Hollow organ / passage: mucus, probiotic, laxative, coat, crystal, wax
-TYPES.tube=function(G,o){var mode=o.mode,col={mucus:0xf1a0a8,probiotic:0xe58f9a,laxative:0xd98a8a,coat:0xe58f9a,crystal:0xe9d27a,wax:0xe6b48a}[mode]||0xe58f9a;
-  var W=tube(1.8,15,col,.24);G.add(W);var W2=tube(1.85,15,0x7a3a40,.1);G.add(W2);var A=[],B=[],X=[],ulcer=null,coat=null;
-  function wallPos(i,n,x0,x1){var x=lerp(x0,x1,(i+.5)/n),a=(i*2.399)%(Math.PI*2);return new T.Vector3(x,Math.cos(a)*1.45,Math.sin(a)*1.45);}
-  if(mode==='mucus'){for(var i=0;i<10;i++){var m=sph(.55,mat(0xc7d36b,{op:.85,r:.25,e:0x6a7a10,ei:.15}),16);m.position.copy(wallPos(i,10,-6,6));m.scale.set(1.5,.8,.9);G.add(m);A.push(m);}}
-  if(mode==='probiotic'){for(var i=0;i<12;i++){var m=sph(.28,mat(C.bad,{e:C.bad,ei:.25}),12);m.position.copy(wallPos(i,12,-6.5,6.5));G.add(m);A.push(m);}for(var j=0;j<14;j++){var gm=caps(.16,.42,mat(C.good,{e:C.good,ei:.25}));G.add(gm);B.push({m:gm,tg:wallPos(j,14,-6.5,6.5).multiplyScalar(.98)});}}
-  if(mode==='laxative'){for(var i=0;i<4;i++){var m=sph(.85,mat(C.brown,{r:.9}),20);m.scale.set(1.3,1,1);G.add(m);A.push({m:m,off:i/4});}}
-  if(mode==='coat'){ulcer=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0xd81b3a,side:T.DoubleSide}));ulcer.rotation.x=-Math.PI/2;ulcer.position.set(0,-1.6,0);ulcer.scale.set(1.6,1,.9);G.add(ulcer);
-    coat=sph(1,mat(0xe8fff6,{op:.55,r:.15,e:0x50e0b0,ei:.25}),28);coat.position.set(0,-1.62,0);G.add(coat);}
-  if(mode==='crystal'){for(var i=0;i<9;i++){var m=new T.Mesh(g('cr',function(){return new T.OctahedronGeometry(.38);}),mat(0xfff3c4,{r:.2,e:0x806a20,ei:.15}));m.position.copy(wallPos(i,9,-6,6));G.add(m);A.push(m);}}
-  if(mode==='wax'){for(var i=0;i<12;i++){var m=sph(.55,mat(0xb5762f,{r:.8}),14);var p=new T.Vector3(1+(rnd(i)-.5)*1.2,(rnd(i+3)-.5)*1.9,(rnd(i+6)-.5)*1.9);m.position.copy(p);G.add(m);A.push({m:m,p:p});}}
-  for(var k=0;k<36;k++){var c0=mode==='crystal'&&k<18?C.bad:(mode==='laxative'?C.blue:(mode==='wax'?0xf2b33d:(mode==='coat'?C.yellow:0xffffff))),d=sph(k<18&&mode!=='mucus'&&mode!=='probiotic'?.12:.1,mat(c0,{e:c0,ei:.3}),8);G.add(d);X.push({m:d,off:rnd(k),y:(rnd(k+1)-.5)*2.2,z:(rnd(k+2)-.5)*2.2});}
-  var D=[];for(var q=0;q<12;q++){var dm=sph(.15,mat(C.drug,{e:C.drug,ei:.4}),10);G.add(dm);D.push(dm);}
-  return function(s,t,c){var R=1;if(mode==='mucus'&&o.widen){R=s<2?.72:s===2?lerp(.72,1,ease(t)):1;W.scale.set(1,R,R);W2.scale.set(1,R,R);}
-    D.forEach(function(d,q){var vis=mode==='coat'?s===1:s===1||(s===2&&t<.4);d.visible=vis;var u=(c*.12+q/12)%1;d.position.set(lerp(-7.3,7.3,u),Math.sin(q*1.7)*.9*R,Math.cos(q*2.3)*.9*R);});
-    if(mode==='mucus')A.forEach(function(m,i){var k=s<2?1:s===2?1-ease(t*1.2-i*.03):0;m.visible=k>.02;m.scale.set(1.5*Math.max(k,.01),.8*Math.max(k,.01),.9*Math.max(k,.01));});
-    if(mode==='probiotic'){A.forEach(function(m,i){var k=s<2?1:s===2?1-ease(t*1.3-i*.03):0;m.visible=k>.02;m.scale.setScalar(Math.max(.01,k));m.position.x+=Math.sin(c*2+i)*.003;});
-      B.forEach(function(b,j){if(s===0){b.m.visible=false;return;}b.m.visible=true;var u=(c*.1+j/14)%1,free=new T.Vector3(lerp(-7.3,7.3,u),Math.sin(j)*.8,Math.cos(j)*.8);var e=s===1?0:s===2?ease(t*1.3-j*.03):1;b.m.position.lerpVectors(free,b.tg,e);b.m.rotation.set(c+j,j,0);});}
-    if(mode==='laxative')A.forEach(function(a,i){var soft=s<2?0:s===2?ease(t):1,spd=lerp(.012,.07,soft),u=(c*spd+a.off)%1;a.m.position.set(lerp(-7,7,u),-.35+Math.sin(i)*.3,Math.cos(i*2)*.3);var k=lerp(1,1.22,soft);a.m.scale.set(1.3*k,k,k);a.m.material.color.setRGB(lerp(.42,.66,soft),lerp(.26,.45,soft),lerp(.15,.26,soft));});
-    if(mode==='coat'){var k=s===0?0:s===1?ease(t):1;coat.visible=k>.02;coat.scale.set(1.75*k+.01,.32*k+.01,1.05*k+.01);ulcer.material.color.setHex(s>=3?0xb65060:0xd81b3a);}
-    if(mode==='crystal')A.forEach(function(m,i){var k=s<2?1:s===2?1-ease(t*1.3-i*.04)*.85:.15;m.scale.setScalar(k);m.rotation.set(c*.3+i,c*.2,0);});
-    if(mode==='wax')A.forEach(function(a,i){var e=s<2?0:s===2?ease(t*1.2-i*.03):1;a.m.position.set(a.p.x+e*(3+rnd(i)*4),a.p.y*(1-e*.3),a.p.z*(1-e*.3));a.m.scale.setScalar(Math.max(.01,1-e*.7));a.m.visible=a.m.position.x<7.4;});
-    X.forEach(function(x,k){var u=(c*.15+x.off)%1,px=lerp(-7.3,7.3,u),py=x.y*R*.75,pz=x.z*R*.75,vis=true;
-      if(mode==='mucus'){vis=true;if(s<2){px=lerp(-7.3,-1,u);}x.m.material.color.setHex(0xffffff);}
-      else if(mode==='probiotic')vis=false;
-      else if(mode==='laxative'){vis=s>=1;if(s===1){var a=k*2.4;px=lerp(-6,6,x.off);var e=ease(t*1.3-x.off*.3);py=Math.cos(a)*lerp(1.75,.6,e);pz=Math.sin(a)*lerp(1.75,.6,e);}}
-      else if(mode==='coat'){vis=k<20;var h=Math.abs(Math.sin(c*1.6+k));px=(rnd(k)-.5)*3;pz=(rnd(k+5)-.5)*1.6;py=s>=2?-1.05+h*1.6:-1.55+h*1.9;}
-      else if(mode==='crystal'){vis=k<18?(s<2||(s===2&&t<rnd(k))):s>=1;if(k>=18)x.m.material.color.setHex(C.drug2);}
-      else if(mode==='wax'){vis=s===1||s===2;px=lerp(-7.3,1,u);}
-      x.m.visible=vis;x.m.position.set(px,py,pz);});};};
-TYPES.tube.legend=function(o){var m={mucus:[[0xc7d36b,'Thick mucus'],[0xffffff,'Air flow'],[C.drug,o.drug]],probiotic:[[C.bad,'Harmful microbes'],[C.good,'Good bacteria'],[C.drug,o.drug]],laxative:[[C.brown,'Hard stool'],[C.blue,'Water'],[C.drug,o.drug]],
-  coat:[[0xd81b3a,'Ulcer'],[C.yellow,'Acid'],[0xe8fff6,'Protective layer'],[C.drug,o.drug]],crystal:[[0xfff3c4,'Crystals'],[C.bad,'Acid (H+)'],[C.drug2,'Alkaline citrate'],[C.drug,o.drug]],wax:[[0xb5762f,'Ear wax'],[0xf2b33d,'Drops'],[C.drug,o.drug]]};return m[o.mode];};
+TYPES.tube=function(G,o){var mode=o.mode,col={mucus:0xe8909c,probiotic:0xe58f9a,laxative:0xd98a8a,coat:0xe58f9a,crystal:0xe9d27a,wax:0xe6b48a}[mode]||0xe58f9a;
+  var W=tubeWall(1.85,16,col,.26);G.add(W);var A=[],B=[],X=[],ulcer=null,coat=null;
+  function wallPos(i,n,x0,x1){var x=lerp(x0,x1,(i+.5)/n),a=(i*2.399)%(Math.PI*2);return V(x,Math.cos(a)*1.45,Math.sin(a)*1.45);}
+  if(mode==='probiotic'||mode==='laxative'||mode==='coat'){var vi=new T.InstancedMesh(gg('vil',function(){return new T.CapsuleGeometry(.07,.32,4,8);}),gloss(new T.Color(col).multiplyScalar(.85).getHex(),{r:.4}),180),ob=new T.Object3D();
+    for(var v=0;v<180;v++){var a=rnd(v)*Math.PI*2,x=-7.6+rnd(v+3)*15.2;ob.position.set(x,Math.cos(a)*1.66,Math.sin(a)*1.66);ob.lookAt(x,0,0);ob.rotateX(Math.PI/2);ob.updateMatrix();vi.setMatrixAt(v,ob.matrix);}G.add(vi);}
+  if(mode==='mucus')for(var i=0;i<10;i++){var m=blob(.55,.25,3,i,gloss(0xc8d86a,{op:.85,r:.2,e:0x4a5a08,ei:.25}),3);m.position.copy(wallPos(i,10,-6,6));m.userData.s=V(1.5,.85,.95);G.add(m);A.push(m);}
+  if(mode==='probiotic'){for(var i=0;i<12;i++){var m=blob(.28,.35,7,i%5,gloss(C.bad,{e:0x600000,ei:.35}),2);m.position.copy(wallPos(i,12,-6.5,6.5));G.add(m);A.push(m);}for(var j=0;j<14;j++){var gm=caps(.15,.42,gloss(C.good,{e:0x0a5020,ei:.35}));gm.add(glow(C.good,.7,.35));G.add(gm);B.push({m:gm,tg:wallPos(j,14,-6.5,6.5).multiplyScalar(.98)});}}
+  if(mode==='laxative')for(var i=0;i<4;i++){var m=blob(.85,.18,2.5,i,gloss(C.brown,{r:.7}),4);m.scale.set(1.3,1,1);G.add(m);A.push({m:m,off:i/4});}
+  if(mode==='coat'){ulcer=blob(1,.15,3,3,mat(0xd81b3a,{e:0x8a0010,ei:.6,r:.6}),3);ulcer.scale.set(1.6,.12,.9);ulcer.position.set(0,-1.62,0);G.add(ulcer);var ug=glow(0xff2040,3.5,.5);ug.position.set(0,-1.4,0);G.add(ug);ulcer.userData.g=ug;
+    coat=sph(1,gloss(0xe8fff6,{op:.55,r:.1,e:0x40e0b0,ei:.3}),32);coat.position.set(0,-1.62,0);G.add(coat);}
+  if(mode==='crystal')for(var i=0;i<9;i++){var m=new T.Mesh(gg('cr',function(){return new T.OctahedronGeometry(.4,0);}),new T.MeshPhysicalMaterial({color:0xfff6d0,roughness:.05,metalness:.1,clearcoat:1,envMap:ENV,envMapIntensity:1.6}));m.position.copy(wallPos(i,9,-6,6));G.add(m);A.push(m);}
+  if(mode==='wax')for(var i=0;i<12;i++){var m=blob(.55,.2,4,i%4,gloss(0xb5762f,{r:.6}),3),p=V(1+(rnd(i)-.5)*1.2,(rnd(i+3)-.5)*1.9,(rnd(i+6)-.5)*1.9);m.position.copy(p);G.add(m);A.push({m:m,p:p});}
+  for(var k=0;k<36;k++){var c0=mode==='crystal'&&k<18?C.bad:(mode==='laxative'?C.blue:(mode==='wax'?0xf2b33d:(mode==='coat'?C.yellow:0xffffff))),d=sph(k<18&&mode!=='mucus'&&mode!=='probiotic'?.11:.09,mat(c0,{e:c0,ei:.6}),10);d.add(glow(c0,.55,.5));G.add(d);X.push({m:d,off:rnd(k),y:(rnd(k+1)-.5)*2.2,z:(rnd(k+2)-.5)*2.2});}
+  var D=[];for(var q=0;q<12;q++){var dm=mol(C.drug,0xffffff,4,.8,q*5,.5);G.add(dm);D.push(dm);}
+  return {u:function(s,t,c){var R=1;if(mode==='mucus'&&o.widen){R=s<2?.72:s===2?lerp(.72,1,ease(t)):1;W.scale.set(1,R,R);}
+      D.forEach(function(d,q){var vis=mode==='coat'?s===1:s===1||(s===2&&t<.4);d.visible=vis;d.rotation.y=c+q;var u=(c*.12+q/12)%1;d.position.set(lerp(-7.6,7.6,u),Math.sin(q*1.7)*.9*R,Math.cos(q*2.3)*.9*R);});
+      if(mode==='mucus')A.forEach(function(m,i){var k=s<2?1:s===2?1-ease(t*1.2-i*.03):0,sc=m.userData.s;m.visible=k>.02;m.scale.set(sc.x*Math.max(k,.01),sc.y*Math.max(k,.01),sc.z*Math.max(k,.01));m.rotation.y=Math.sin(c+i)*.1;});
+      if(mode==='probiotic'){A.forEach(function(m,i){var k=s<2?1:s===2?1-ease(t*1.3-i*.03):0;m.visible=k>.02;m.scale.setScalar(Math.max(.01,k));m.rotation.set(c+i,c,0);});
+        B.forEach(function(b,j){if(s===0){b.m.visible=false;return;}b.m.visible=true;var u=(c*.1+j/14)%1,free=V(lerp(-7.6,7.6,u),Math.sin(j)*.8,Math.cos(j)*.8),e=s===1?0:s===2?ease(t*1.3-j*.03):1;b.m.position.lerpVectors(free,b.tg,e);b.m.rotation.set(c+j,j,0);});}
+      if(mode==='laxative')A.forEach(function(a,i){var soft=s<2?0:s===2?ease(t):1,u=(c*lerp(.012,.07,soft)+a.off)%1;a.m.position.set(lerp(-7,7,u),-.35+Math.sin(i)*.3,Math.cos(i*2)*.3);var k=lerp(1,1.22,soft);a.m.scale.set(1.3*k,k,k);a.m.material.color.setRGB(lerp(.42,.66,soft),lerp(.25,.45,soft),lerp(.13,.26,soft));a.m.rotation.x=c*lerp(.05,.4,soft);});
+      if(mode==='coat'){var k=s===0?0:s===1?ease(t):1;coat.visible=k>.02;coat.scale.set(1.75*k+.01,.3*k+.01,1.05*k+.01);ulcer.userData.g.material.opacity=s>=3?.1:.5+.2*Math.sin(c*5);}
+      if(mode==='crystal')A.forEach(function(m,i){var k=s<2?1:s===2?1-ease(t*1.3-i*.04)*.85:.15;m.scale.setScalar(k);m.rotation.set(c*.3+i,c*.2,0);});
+      if(mode==='wax')A.forEach(function(a,i){var e=s<2?0:s===2?ease(t*1.2-i*.03):1;a.m.position.set(a.p.x+e*(3+rnd(i)*4),a.p.y*(1-e*.3),a.p.z*(1-e*.3));a.m.scale.setScalar(Math.max(.01,1-e*.7));a.m.visible=a.m.position.x<7.6;});
+      X.forEach(function(x,k){var u=(c*.15+x.off)%1,px=lerp(-7.6,7.6,u),py=x.y*R*.75,pz=x.z*R*.75,vis=true;
+        if(mode==='mucus'){if(s<2)px=lerp(-7.6,-1,u);}else if(mode==='probiotic')vis=false;
+        else if(mode==='laxative'){vis=s>=1;if(s===1){var a=k*2.4,e=ease(t*1.3-x.off*.3);px=lerp(-6,6,x.off);py=Math.cos(a)*lerp(1.75,.6,e);pz=Math.sin(a)*lerp(1.75,.6,e);}}
+        else if(mode==='coat'){vis=k<20;var h=Math.abs(Math.sin(c*1.6+k));px=(rnd(k)-.5)*3;pz=(rnd(k+5)-.5)*1.6;py=s>=2?-1.1+h*1.6:-1.55+h*1.9;}
+        else if(mode==='crystal'){vis=k<18?(s<2||(s===2&&t<rnd(k))):s>=1;}
+        else if(mode==='wax'){vis=s===1||s===2;px=lerp(-7.6,1,u);}
+        x.m.visible=vis;x.m.position.set(px,py,pz);});},
+    L:(function(){return ({mucus:function(){return [lab(A[4],'Thick mucus',[0,1]),lab(D[3],o.drug,[1]),lab(X[2].m,'Air flow',[3])];},probiotic:function(){return [lab(A[5],'Harmful microbes',[0,1]),lab(B[4].m,'Good bacteria',[1,2,3])];},laxative:function(){return [lab(A[0].m,function(s){return s<2?'Hard stool':'Soft stool';},[0,2,3]),lab(X[4].m,'Water',[1])];},
+      coat:function(){return [lab(ulcer,'Ulcer',[0]),lab(X[1].m,'Acid',[0,2]),lab(coat,'Protective layer',[1,2,3])];},crystal:function(){return [lab(A[3],'Crystals',[0,2]),lab(X[3].m,'Acid (H+)',[0]),lab(D[2],o.drug,[1])];},wax:function(){return [lab(A[0].m,'Ear wax plug',[0,2]),lab(X[3].m,'Drops',[1])];}})[mode]();})(),
+    shots:mode==='coat'?[[V(0,.55,1),.8,V(0,-1,0)],[V(.3,.5,1),.45,V(0,-1.2,0)],[V(.2,.35,1),.4,V(0,-1.2,0)],[V(-.3,.5,1),.85,V(0,0,0)]]:[[V(0,.3,1),.95,V(0,0,0)],[V(.45,.25,1),.55,V(-2.5,0,0)],[V(.3,.3,1),.45,V(1,0,0)],[V(-.35,.4,1),.95,V(0,0,0)]]};};
+HEAD.tube={mucus:['A blocked airway','The drug arrives','Mucus breaks up','A clear airway'],probiotic:['Disturbed flora','Good bacteria arrive','They take over','A balanced gut'],laxative:['Hard, slow stool','Water is drawn in','Stool softens','Easy passage'],coat:['Acid attacks the ulcer','A protective coat forms','Acid is kept away','Pain relief'],crystal:['Acidic urine','Citrate arrives','Crystals dissolve','Comfortable urination'],wax:['A wax blockage','Drops seep in','Wax breaks up','A clear ear canal']};
 
-// Tissue of cells: 'liver', 'bile', 'insulin', 'lining'
-TYPES.cells=function(G,o){var mode=o.mode,H=[],base={liver:0x9a6a5a,bile:0x9a6a5a,insulin:0xd9a6b5,lining:0xf2b8c0}[mode],ok={liver:0xe58d62,bile:0xe58d62,insulin:0xf0b9c8,lining:0xe0607a}[mode];
-  for(var r=0;r<6;r++)for(var q=0;q<10;q++){var m=new T.Mesh(g('hx',function(){return new T.CylinderGeometry(.56,.56,.5,6);}),mat(base,{r:.6}));m.position.set(-4.7+q*1.0+(r%2)*.5,0,-2.6+r*.87);G.add(m);H.push(m);}
-  var P=[],D=[],ch=[];for(var i=0;i<30;i++){var c0=mode==='insulin'?(i<18?C.blue:C.gold):(mode==='lining'?C.gold:(mode==='bile'?0x6a8a2a:0x9b5de5)),m2=sph(.13,mat(c0,{e:c0,ei:.35}),8);G.add(m2);P.push({m:m2,off:rnd(i),x:(rnd(i+1)-.5)*9,z:(rnd(i+2)-.5)*5});}
-  for(var k=0;k<12;k++){var d=sph(.17,mat(C.drug,{e:C.drug,ei:.4}),10);G.add(d);D.push({m:d,tg:H[(k*7)%H.length]});}
-  var emb=null;if(mode==='lining'&&o.embryo){emb=sph(.4,mat(0xfff0e0,{e:0xffc080,ei:.3}),20);G.add(emb);}
-  return function(s,t,c){var heal=s<2?0:s===2?ease(t):1;
-    H.forEach(function(m,i){var cc=new T.Color(base).lerp(new T.Color(ok),heal);m.material.color.copy(cc);
-      if(mode==='lining'){var h=lerp(.25,2.4,heal)+(s===0?Math.sin(c*3+i)*.05:0);m.scale.y=h;m.position.y=h*.25;}
-      if(mode==='insulin'){setE(m.material,s===1||s===2?C.drug:0,s===1?ease(t)*.25:(s===2?.25*(1-t):0));}});
-    D.forEach(function(d,k){d.m.visible=s===1||(s===2&&t<.5);var tg=d.tg.position;d.m.position.set(tg.x,lerp(4,(mode==='lining'?d.tg.scale.y*.5:.25)+.15,s===1?ease(t*1.4-k*.04):1),tg.z);});
-    P.forEach(function(p,i){var m=p.m,u=(c*.12+p.off)%1;
-      if(mode==='liver'){m.visible=s<2||(s===2&&rnd(i)>t);m.position.set(p.x+Math.sin(c+i)*.3,.6+Math.abs(Math.sin(c*1.2+i))*1.5,p.z);}
-      else if(mode==='bile'){var row=(i%5)*.87*1.2-2.2;m.visible=true;var spd=s<2?.02:.12;m.position.set(lerp(-5,5,(c*spd+p.off)%1),.5,row);m.material.color.setHex(s<2?0x6a8a2a:C.gold);setE(m.material,s<2?0x223300:C.gold,s<2?.1:.4);}
-      else if(mode==='insulin'){if(i<18){var gone=s<2?0:s===2?ease(t*1.3-rnd(i)*.4):1;m.visible=gone<.98;m.position.set(p.x,lerp(1.2+Math.abs(Math.sin(c+i))*1.6,.1,gone),p.z);}
-        else{m.visible=s>=2;var e=s===2?ease(t*1.2-(i-18)*.03):1;m.position.set(p.x*.6,lerp(.3,2.4,e)+Math.sin(c*2+i)*.1,p.z*.6);}}
-      else if(mode==='lining'){m.visible=s===1||s===2;m.position.set(p.x,lerp(3.5,.6,s===1?ease(t*1.3-p.off*.3):1),p.z);}});
-    if(emb){emb.visible=s===3;emb.position.set(0,lerp(3,1.0,ease(t*1.5)),0);}};};
-TYPES.cells.legend=function(o){var m={liver:[[0x9a6a5a,'Stressed liver cells'],[0xe58d62,'Healthy liver cells'],[0x9b5de5,'Toxins'],[C.drug,o.drug]],bile:[[0x6a8a2a,'Sluggish bile'],[C.gold,'Free-flowing bile'],[C.drug,o.drug]],
-  insulin:[[C.blue,'Glucose'],[C.gold,'Insulin'],[0xd9a6b5,'Pancreatic β-cells'],[C.drug,o.drug]],lining:[[0xf2b8c0,'Thin lining'],[0xe0607a,'Mature lining'],[C.gold,'Hormone'],[C.drug,o.drug]]};return m[o.mode];};
+TYPES.cells=function(G,o){var mode=o.mode,base=new T.Color({liver:0x8f6155,bile:0x8f6155,insulin:0xd9a6b5,lining:0xf2c4cc}[mode]),ok=new T.Color({liver:0xe8906a,bile:0xe8906a,insulin:0xf5c2cf,lining:0xe0607a}[mode]),N=60;
+  var IM=new T.InstancedMesh(gg('cel',function(){return noisy(new T.SphereGeometry(.56,24,16),.08,4,3);}),gloss(0xffffff,{r:.35}),N),NU=new T.InstancedMesh(gg('nuc',function(){return new T.SphereGeometry(.18,12,9);}),gloss(0x5a3a8a,{r:.3}),N),ob=new T.Object3D(),pos=[],col=new T.Color();
+  for(var r=0;r<6;r++)for(var q=0;q<10;q++){pos.push(V(-4.7+q*1.0+(r%2)*.5,0,-2.6+r*.87));}
+  G.add(IM);G.add(NU);var Hgt=[];for(var i=0;i<N;i++)Hgt.push(.5);
+  function place(){for(var i=0;i<N;i++){var h=Hgt[i];ob.position.set(pos[i].x,h*.5,pos[i].z);ob.scale.set(1,h,1);ob.rotation.set(0,i,0);ob.updateMatrix();IM.setMatrixAt(i,ob.matrix);ob.position.y=h*.5+h*.28;ob.scale.setScalar(1);ob.updateMatrix();NU.setMatrixAt(i,ob.matrix);}IM.instanceMatrix.needsUpdate=true;NU.instanceMatrix.needsUpdate=true;}
+  var P=[],D=[];for(var i=0;i<30;i++){var c0=mode==='insulin'?(i<18?C.blue:C.gold):(mode==='lining'?C.gold:(mode==='bile'?0x7a9a2a:0xa66dff)),m2=sph(.12,mat(c0,{e:c0,ei:.6}),10);m2.add(glow(c0,.6,.55));G.add(m2);P.push({m:m2,off:rnd(i),x:(rnd(i+1)-.5)*9,z:(rnd(i+2)-.5)*5});}
+  for(var k=0;k<12;k++){var d=mol(C.drug,0xffffff,4,.8,k*7,.5);G.add(d);D.push({m:d,i:(k*7)%N});}
+  var emb=null;if(mode==='lining'&&o.embryo){emb=blob(.45,.06,6,2,gloss(0xfff0e0,{e:0xffb070,ei:.25}),3);emb.add(glow(0xffd0a0,1.8,.5));G.add(emb);}
+  var anchor=new T.Object3D();anchor.position.set(0,.6,0);G.add(anchor);
+  return {u:function(s,t,c){var heal=s<2?0:s===2?ease(t):1;
+      for(var i=0;i<N;i++){var h=mode==='lining'?lerp(.35,1.45,heal)+(s===0?Math.sin(c*3+i)*.05:0):.55+Math.sin(c*1.5+i)*.02;Hgt[i]=h;col.copy(base).lerp(ok,heal);if(mode==='insulin'&&(s===1||s===2))col.lerp(new T.Color(C.drug),(s===1?ease(t):1-t)*.25);IM.setColorAt(i,col);}
+      IM.instanceColor.needsUpdate=true;place();anchor.position.y=Hgt[0]+.2;
+      D.forEach(function(d){d.m.visible=s===1||(s===2&&t<.5);var tg=pos[d.i];d.m.rotation.y=c;d.m.position.set(tg.x,lerp(4,Hgt[d.i]+.35,s===1?ease(t*1.4-d.i*.01):1),tg.z);});
+      P.forEach(function(p,i){var m=p.m;
+        if(mode==='liver'){m.visible=s<2||(s===2&&rnd(i)>t);m.position.set(p.x+Math.sin(c+i)*.3,.9+Math.abs(Math.sin(c*1.2+i))*1.5,p.z);}
+        else if(mode==='bile'){var row=(i%5)*1.04-2.1;m.visible=true;m.position.set(lerp(-5,5,(c*(s<2?.02:.12)+p.off)%1),.75,row+.43);m.material.color.setHex(s<2?0x6a8a2a:C.gold);setE(m.material,s<2?0x223300:C.gold,s<2?.2:.7);}
+        else if(mode==='insulin'){if(i<18){var gone=s<2?0:s===2?ease(t*1.3-rnd(i)*.4):1;m.visible=gone<.98;m.position.set(p.x,lerp(1.4+Math.abs(Math.sin(c+i))*1.6,.4,gone),p.z);}
+          else{m.visible=s>=2;var e=s===2?ease(t*1.2-(i-18)*.03):1;m.position.set(p.x*.6,lerp(.5,2.6,e)+Math.sin(c*2+i)*.1,p.z*.6);}}
+        else if(mode==='lining'){m.visible=s===1||s===2;m.position.set(p.x,lerp(3.8,Hgt[0]+.3,s===1?ease(t*1.3-p.off*.3):1),p.z);}});
+      if(emb){emb.visible=s===3;emb.position.set(0,lerp(3.5,Hgt[0]+.5,ease(t*1.5)),0);}},
+    L:{liver:[lab(anchor,function(s){return s<2?'Stressed liver cells':'Healthy liver cells';},[0,2,3]),lab(P[2].m,'Toxins',[0,1]),lab(D[0].m,o.drug,[1])],bile:[lab(P[1].m,function(s){return s<2?'Sluggish bile':'Bile flowing';},[0,2,3]),lab(D[0].m,o.drug,[1])],
+      insulin:[lab(P[1].m,'Glucose',[0,1]),lab(D[0].m,o.drug,[1]),lab(P[20].m,'Insulin',[2,3]),lab(anchor,'Pancreatic β-cells',[0,1])],lining:[lab(anchor,function(s){return s<2?'Thin lining':'Mature lining';},[0,2,3]),lab(D[0].m,o.drug,[1]),emb?lab(emb,'Embryo',[3]):null].filter(Boolean)}[mode],
+    shots:[[V(0,.75,1),.9,V(0,0,0)],[V(.4,.55,1),.6,V(-1,.5,0)],[V(.3,.35,1),.45,V(0,.6,0)],[V(-.35,.7,1),.9,V(0,.3,0)]]};};
+HEAD.cells={liver:['Stressed liver cells','Protection arrives','Toxins are cleared','A healthier liver'],bile:['Sluggish, toxic bile','UDCA arrives','Bile flows again','Liver cells protected'],insulin:['High blood glucose','The drug acts on β-cells','Insulin is released','Glucose comes down'],lining:['A thin lining','The hormone arrives','The lining builds up','Ready and stable']};
 
-// Kidney tubule: 'sglt2' or 'diuretic' — reabsorption blocked, solutes leave in urine
-TYPES.kidney=function(G,o){var N=tube(1.1,14,0xe9d27a,.22);N.position.y=-.9;G.add(N);var V=tube(.8,14,0xc0475a,.22);V.position.y=1.6;G.add(V);
-  var xs=[-4,-1.3,1.3,4],TR=[],D=[];xs.forEach(function(x){var tr=new T.Mesh(g('tr',function(){return new T.TorusGeometry(.32,.1,8,18);}),mat(C.purple));tr.position.set(x,.25,0);G.add(tr);TR.push(tr);var d=caps(.2,.3,mat(C.drug,{e:C.drug,ei:.35}));G.add(d);D.push(d);});
-  var drop=sph(.9,mat(0xf5e27a,{op:.45}),20);drop.position.set(7.6,-.9,0);drop.scale.set(.6,1,1);G.add(drop);
-  var P=[];for(var i=0;i<32;i++){var c0=o.mode==='sglt2'?C.blue:(i%2?C.yellow:0x9fe8ff),m=sph(.13,mat(c0,{e:c0,ei:.35}),8);G.add(m);P.push({m:m,off:rnd(i),tr:i%4,z:(rnd(i+3)-.5)*1.2,y:(rnd(i+5)-.5)*1.2});}
-  return function(s,t,c){var blocked=s>=2||(s===1&&t>.8);
-    D.forEach(function(d,i){d.visible=s>=1;d.position.set(xs[i],s===1?lerp(3.5,.62,ease(t*1.4-i*.08)):.62,0);d.rotation.z=Math.PI/2;});
-    var outN=0;P.forEach(function(p,i){var u=(c*.1+p.off)%1,x=lerp(-7,7,u),tx=xs[p.tr],y=-.9+p.y*.6,z=p.z*.6;
-      if(!blocked&&x>tx){var k=cl((x-tx)/1.4);y=lerp(y,1.6,ease(k));}
-      else if(blocked&&x>6.4){outN++;}
-      p.m.position.set(x,y,z);});drop.scale.set(.6,blocked?lerp(.6,1.25,cl(outN/10)):.6,blocked?1.1:.9);};};
-TYPES.kidney.legend=function(o){return o.mode==='sglt2'?[[C.blue,'Glucose'],[C.purple,'SGLT2 transporter'],[0xc0475a,'Back to blood'],[0xf5e27a,'Out in urine'],[C.drug,o.drug]]:[[C.yellow,'Salt (Na+)'],[0x9fe8ff,'Water'],[C.purple,'Na-K-2Cl pump'],[0xf5e27a,'Out in urine'],[C.drug,o.drug]];};
-
+TYPES.kidney=function(G,o){var N=tubeWall(1.1,15,0xe9d27a,.3);N.position.y=-1;G.add(N);var Vs=tubeWall(.8,15,0xc0475a,.3);Vs.position.y=1.7;G.add(Vs);
+  var xs=[-4,-1.3,1.3,4],TR=[],D=[];xs.forEach(function(x,i){var tm=gloss(0x8f7dff,{e:0x2b1d8a,ei:.25}),b=bundle(5,.28,1.1,tm,.06);b.position.set(x,.35,0);G.add(b);TR.push({b:b,m:tm});var d=mol(C.drug,0xffffff,5,.9,i*7+2,.5);G.add(d);D.push(d);});
+  var drop=blob(.9,.05,3,1,gloss(0xf5e27a,{op:.55}),3);drop.position.set(8,-1,0);drop.scale.set(.6,1,1);G.add(drop);
+  var P=[];for(var i=0;i<34;i++){var c0=o.mode==='sglt2'?C.blue:(i%2?C.yellow:0x9fe8ff),m=sph(.12,mat(c0,{e:c0,ei:.6}),10);m.add(glow(c0,.6,.55));G.add(m);P.push({m:m,off:rnd(i),tr:i%4,z:(rnd(i+3)-.5)*1.2,y:(rnd(i+5)-.5)*1.2});}
+  return {u:function(s,t,c){var blocked=s>=2||(s===1&&t>.8),outN=0;
+      D.forEach(function(d,i){d.visible=s>=1;d.position.set(xs[i],s===1?lerp(3.8,1.05,ease(t*1.4-i*.08)):1.05,0);d.rotation.y=c+i;});
+      TR.forEach(function(q){setE(q.m,blocked?C.drug2:0x2b1d8a,blocked?.3:.25);});
+      P.forEach(function(p){var u=(c*.1+p.off)%1,x=lerp(-7.3,7.3,u),tx=xs[p.tr],y=-1+p.y*.6,z=p.z*.6;
+        if(!blocked&&x>tx){var k=cl((x-tx)/1.4);y=lerp(y,1.7,ease(k));}else if(blocked&&x>6.4)outN++;p.m.position.set(x,y,z);});
+      drop.scale.set(.6,blocked?lerp(.6,1.3,cl(outN/10)):.6,blocked?1.15:.9);},
+    L:[lab(N,'Kidney tubule',[0]),lab(Vs,'Blood',[0]),lab(TR[1].b,o.mode==='sglt2'?'SGLT2 transporter':'Na-K-2Cl pump',[0,1,2]),lab(D[2],o.drug,[1,2]),lab(drop,'Urine',[2,3])],
+    shots:[[V(0,.3,1),.95,V(0,.3,0)],[V(.4,.3,1),.5,V(-1.3,.4,0)],[V(.35,.2,1),.5,V(4,0,0)],[V(-.35,.45,1),.95,V(0,.3,0)]]};};
+HEAD.kidney={sglt2:['Glucose is reabsorbed','The drug arrives','Glucose leaves in urine','The result'],diuretic:['Salt and water are held','The drug arrives','Salt and water are flushed','Less swelling']};
 var WID={receptor:12.5,channel:12.5,enzyme:15.5,bacteria:13.5,radicals:10.5,nerve:17,bone:10.5,vessel:15.5,tube:15.5,cells:11.5,kidney:17};
 /* ---------------- product content ---------------- */
 function P(type,o,steps,uses){return {type:type,o:o,steps:steps,uses:uses};}
@@ -282,34 +329,68 @@ var MOA={
 };
 delete MOA['nitrodeep_'];
 
+var FX={'rejudeep-nt':'Pain ↓  ·  Nerve repair ↑','deepcharge':'Oxidative stress ↓  ·  Energy ↑','deepcharge-syp':'Energy ↑  ·  Recovery ↑','deepcharge-m':'Stamina ↑','deepcharge-q':'Sperm quality ↑',
+ 'd-calup':'Bone strength ↑','d-calup-forte':'Bone density ↑','deep-d3-nano':'Vitamin D ↑','cazodep-xt':'Haemoglobin ↑','cazodep-syp':'Haemoglobin ↑','floradeep':'Healthy flora ↑','acidlow-dsr':'Acid ↓  ·  Reflux ↓',
+ 'deepacid-o':'Pain ↓  ·  Healing ↑','stoolday':'Regular, easy motion','stoolday-plus':'Easy evacuation','uroslate':'Burning ↓','deepoliv':'Liver health ↑','ursodeep':'Bile flow ↑','dhpl-650':'Fever ↓  ·  Pain ↓','dhpl-1000':'Fever ↓  ·  Pain ↓',
+ 'caremon-lc':'Allergy symptoms ↓','caremon-xt':'Mucus ↓  ·  Airway ↑','pulmodeep':'Mucus ↓  ·  Breathing ↑','caremon-cp':'Congestion ↓','fondastop-c':'Infection ↓  ·  Itch ↓','gidstop':'Vertigo ↓','wax-aura':'Wax cleared',
+ 'dhpl-fol':'Homocysteine ↓','dobudeep-sr':'Pregnancy supported','dhpl-let':'Ovulation ↑','dhpl-e2':'Endometrium ↑','gliplite':'Blood glucose ↓','metvilda':'Blood glucose ↓','vogdeep-r':'Post-meal sugar ↓','dg-turn-m':'Glucose ↓  ·  Weight ↓',
+ 'toriflow-s':'Edema ↓','deepmet-xl':'Heart rate ↓  ·  BP ↓','nicodeep':'Angina attacks ↓','rosedeep-gold':'Clot risk ↓  ·  LDL ↓','ticodeep-90':'Clot risk ↓','prosartan':'BP ↓','prosartan-h':'BP ↓↓','creatlog':'Urea ↓','tosles':'BP ↓  ·  Edema ↓'};
+function fxOf(id,p){if(FX[id])return FX[id];if(p.type==='bacteria')return 'Infection cleared';if(p.type==='enzyme'&&/COX/.test(p.o.enz))return 'Pain ↓  ·  Swelling ↓';return '';}
+function headOf(p){var h=HEAD[p.type];if(p.type==='enzyme'&&p.o.mode==='assist')h=HEAD.enzymeA;if(h&&!Array.isArray(h))h=h[p.o.mode];return h||['','','',''];}
+
 /* ---------------- runtime: one shared renderer ---------------- */
-var R=null,scene,cam,root,upd=null,raf=0,running=false,cur=null,DUR=5200;
-function ensure(){if(R)return true;try{R=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});}catch(e){return false;}
-  R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));R.outputEncoding=T.sRGBEncoding;scene=new T.Scene();scene.background=new T.Color(0x0b1422);scene.fog=new T.Fog(0x0b1422,18,34);
-  cam=new T.PerspectiveCamera(40,1,.1,100);scene.add(new T.HemisphereLight(0xcfe3ff,0x2a1630,1.05));var dl=new T.DirectionalLight(0xffffff,.9);dl.position.set(5,9,7);scene.add(dl);var bl=new T.DirectionalLight(0xff8fb0,.35);bl.position.set(-6,-2,-5);scene.add(bl);return true;}
-function clear(){if(root){scene.remove(root);root.traverse(function(o){if(o.material&&!o.material._keep){o.material.dispose&&o.material.dispose();}});root=null;}upd=null;}
-function mount(el,id,ui){var p=MOA[id];if(!p||!T)return false;if(!ensure())return false;stop();clear();
-  root=new T.Group();var spin=new T.Group();root.add(spin);upd=TYPES[p.type](spin,p.o);scene.add(root);
-  el.appendChild(R.domElement);R.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:none';
-  var st={t:0,c:0,play:true,last:performance.now(),rotY:-.35,rotX:.32,drag:null,step:-1};
-  function size(){var w=el.clientWidth||600,h=el.clientHeight||400;R.setSize(w,h,false);cam.aspect=w/h;var half=(WID[p.type]||14)/2,tn=Math.tan(20*Math.PI/180),far=Math.max(11,half*.92/(tn*cam.aspect),half*.75/tn);cam.position.set(0,far*.34,far);scene.fog.near=far*.95;scene.fog.far=far*2.2;cam.lookAt(0,0,0);cam.updateProjectionMatrix();}
+var R=null,scene,cam,root,raf=0,running=false,cur=null,DUR=6000,dust=null;
+function buildEnv(){try{var es=new T.Scene(),g=new T.SphereGeometry(20,32,16),cols=[],p=g.attributes.position,c=new T.Color();
+    for(var i=0;i<p.count;i++){var y=p.getY(i)/20;if(y>0)c.setRGB(lerp(.10,.75,y),lerp(.14,.85,y),lerp(.24,1,y));else c.setRGB(lerp(.10,.35,-y),lerp(.14,.12,-y),lerp(.24,.2,-y));cols.push(c.r,c.g,c.b);}
+    g.setAttribute('color',new T.Float32BufferAttribute(cols,3));es.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})));
+    var pa=new T.Mesh(new T.PlaneGeometry(14,6),new T.MeshBasicMaterial({color:0xffffff}));pa.position.set(0,15,4);pa.lookAt(0,0,0);es.add(pa);
+    var pb=new T.Mesh(new T.PlaneGeometry(8,8),new T.MeshBasicMaterial({color:0xff7aa6}));pb.position.set(-15,2,-6);pb.lookAt(0,0,0);es.add(pb);
+    var pc=new T.Mesh(new T.PlaneGeometry(8,8),new T.MeshBasicMaterial({color:0x6ad0ff}));pc.position.set(15,4,-4);pc.lookAt(0,0,0);es.add(pc);
+    var pm=new T.PMREMGenerator(R);ENV=pm.fromScene(es,.02).texture;pm.dispose();}catch(e){ENV=null;}}
+function ensure(){if(R)return true;try{R=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}catch(e){return false;}
+  R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.08;R.setClearColor(0x000000,0);
+  scene=new T.Scene();scene.fog=new T.Fog(0x0c1626,18,40);cam=new T.PerspectiveCamera(38,1,.1,120);buildEnv();
+  scene.add(new T.HemisphereLight(0xcfe3ff,0x2a1630,.55));var k=new T.DirectionalLight(0xfff4e8,1.25);k.position.set(5,10,7);scene.add(k);var rim=new T.DirectionalLight(0xff7aa6,.8);rim.position.set(-7,3,-8);scene.add(rim);var f=new T.DirectionalLight(0x6ad0ff,.45);f.position.set(8,-2,-4);scene.add(f);
+  var dg=new T.BufferGeometry(),dp=[];for(var i=0;i<260;i++)dp.push((rnd(i)-.5)*34,(rnd(i+500)-.5)*18,(rnd(i+900)-.5)*22-4);dg.setAttribute('position',new T.Float32BufferAttribute(dp,3));
+  dust=new T.Points(dg,new T.PointsMaterial({size:.14,map:glowTex(),color:0x7fb2ff,transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false}));scene.add(dust);return true;}
+function clear(){if(root){scene.remove(root);root.traverse(function(o){if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){m.dispose();});}if(o.geometry&&!o.geometry._shared&&o.isInstancedMesh)o.dispose&&o.dispose();});root=null;}}
+var tv=null;
+function mount(el,id,ui){var p=MOA[id];if(!p)return false;if(!ensure())return false;stop();clear();tv=tv||V(0,0,0);
+  root=new T.Group();var res=TYPES[p.type](root,p.o);scene.add(root);
+  el.appendChild(R.domElement);R.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
+  var ov=el.querySelector('.moa-ov');if(ov)ov.remove();ov=document.createElement('div');ov.className='moa-ov';el.appendChild(ov);
+  var H=headOf(p),fx=fxOf(id,p);ov.innerHTML='<div class="moa-cap"><small></small><b></b></div><div class="moa-fx">'+fx.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>';
+  var capS=ov.querySelector('.moa-cap small'),capB=ov.querySelector('.moa-cap b'),fxEl=ov.querySelector('.moa-fx');
+  var LB=(res.L||[]).map(function(l){var d=document.createElement('div');d.className='moa-lbl';d.innerHTML='<span></span>';ov.appendChild(d);return {l:l,d:d,sp:d.firstChild,txt:null};});
+  var st={t:0,c:0,play:true,last:performance.now(),yaw:0,pitch:0,drag:null,step:-1,far:15,w:1,h:1};
+  function size(){var w=el.clientWidth||600,h=el.clientHeight||400;st.w=w;st.h=h;R.setSize(w,h,false);cam.aspect=w/h;var half=(WID[p.type]||14)/2,tn=Math.tan(19*Math.PI/180);st.far=Math.max(11,half*.95/(tn*cam.aspect),half*.78/tn);scene.fog.near=st.far*.9;scene.fog.far=st.far*2.4;cam.updateProjectionMatrix();}
   size();var ro=window.ResizeObserver?new ResizeObserver(size):null;if(ro)ro.observe(el);
-  var cv=R.domElement;cv.onpointerdown=function(e){st.drag=[e.clientX,e.clientY,st.rotY,st.rotX];try{cv.setPointerCapture(e.pointerId);}catch(x){}};
-  cv.onpointermove=function(e){if(!st.drag)return;st.rotY=st.drag[2]+(e.clientX-st.drag[0])*.008;st.rotX=Math.max(-.2,Math.min(1.1,st.drag[3]+(e.clientY-st.drag[1])*.006));};
+  var cv=R.domElement;cv.onpointerdown=function(e){st.drag=[e.clientX,e.clientY,st.yaw,st.pitch];try{cv.setPointerCapture(e.pointerId);}catch(x){}};
+  cv.onpointermove=function(e){if(!st.drag)return;st.yaw=st.drag[2]-(e.clientX-st.drag[0])*.007;st.pitch=Math.max(-.5,Math.min(.6,st.drag[3]+(e.clientY-st.drag[1])*.005));};
   cv.onpointerup=cv.onpointercancel=function(){st.drag=null;};
-  cur={id:id,st:st,ui:ui,ro:ro,n:p.steps.length,frame:null};
-  function frame(now){if(!running)return;var dt=Math.min(.05,(now-st.last)/1000);st.last=now;st.c+=dt;if(st.play)st.t+=dt*1000;
-    var total=DUR*cur.n,tt=st.t%total,s=Math.floor(tt/DUR),f=(tt%DUR)/DUR;if(!st.play){s=Math.min(cur.n-1,Math.floor(st.t/DUR));f=Math.min(.999,(st.t-s*DUR)/DUR);}
-    if(s!==st.step){st.step=s;if(ui&&ui.onStep)ui.onStep(s);}if(ui&&ui.onProg)ui.onProg(f);
-    if(!st.drag)st.rotY+=dt*.06;spin.rotation.y=st.rotY;root.rotation.x=st.rotX*.5;
-    try{upd(s,f,st.c);}catch(e){console.error(e);}R.render(scene,cam);raf=requestAnimationFrame(frame);}
+  var n=p.steps.length,shots=res.shots,D0=V(0,0,0),D1=V(0,0,0),T0=V(0,0,0),T1=V(0,0,0),dir=V(0,0,0),tgt=V(0,0,0),up=V(0,1,0);
+  cur={id:id,st:st,ui:ui,ro:ro,n:n,frame:null};
+  function frame(now){if(!running)return;var dt=Math.max(0,Math.min(.05,(now-st.last)/1000));st.last=now;st.c+=dt;if(st.play)st.t+=dt*1000;
+    var total=DUR*n,s,f;if(st.play){var tt=st.t%total;s=Math.floor(tt/DUR);f=(tt%DUR)/DUR;}else{s=Math.min(n-1,Math.floor(st.t/DUR));f=Math.min(.999,(st.t-s*DUR)/DUR);}
+    if(s!==st.step){st.step=s;if(ui&&ui.onStep)ui.onStep(s);capS.textContent='Step '+(s+1)+' of '+n;capB.textContent=H[s]||'';fxEl.classList.toggle('on',s===n-1&&!!fx);}
+    if(ui&&ui.onProg)ui.onProg(f);
+    var a=shots[(s+n-1)%n],b=shots[s],k=ease(cl(f/.4));D0.copy(a[0]).normalize();D1.copy(b[0]).normalize();dir.copy(D0).lerp(D1,k).normalize();T0.copy(a[2]);T1.copy(b[2]);tgt.copy(T0).lerp(T1,k);var dist=lerp(a[1],b[1],k)*st.far;
+    if(!st.drag){st.yaw*=.985;st.pitch*=.985;}dir.applyAxisAngle(up,st.yaw+Math.sin(st.c*.25)*.07);var right=V(0,0,0).crossVectors(up,dir).normalize();dir.applyAxisAngle(right,-st.pitch).normalize();
+    cam.position.copy(tgt).addScaledVector(dir,dist);cam.lookAt(tgt);if(dust)dust.rotation.y=st.c*.01;
+    try{res.u(s,f,st.c);}catch(e){console.error(e);}
+    root.updateMatrixWorld(true);
+    LB.forEach(function(L){var o=typeof L.l.o==='function'?L.l.o():L.l.o,show=!!o&&L.l.s.indexOf(s)>=0;if(show){var q=o;while(q){if(!q.visible){show=false;break;}q=q.parent;}}
+      if(show){o.getWorldPosition(tv);tv.y+=.55;tv.project(cam);if(tv.z>1||Math.abs(tv.x)>.96||tv.y>.9||tv.y<-.96)show=false;else L.d.style.transform='translate('+((tv.x*.5+.5)*st.w).toFixed(1)+'px,'+((-tv.y*.5+.5)*st.h).toFixed(1)+'px)';}
+      L.d.classList.toggle('on',show);if(show){var tx=typeof L.l.t==='function'?L.l.t(s):L.l.t;if(tx!==L.txt){L.txt=tx;L.sp.textContent=tx||'';}}});
+    R.render(scene,cam);
+    if(!st.q){st.fa=(st.fa||0)+1;st.ft=(st.ft||0)+(now-(st.pn||now));st.pn=now;if(st.fa>=90){if(st.ft/st.fa>40&&R.getPixelRatio()>1){R.setPixelRatio(1);size();}st.q=1;}}
+    raf=requestAnimationFrame(frame);}
   cur.frame=frame;running=true;raf=requestAnimationFrame(frame);return true;}
 function stop(){running=false;cancelAnimationFrame(raf);if(cur&&cur.ro)cur.ro.disconnect();}
-function unmount(){stop();clear();if(R&&R.domElement.parentNode)R.domElement.parentNode.removeChild(R.domElement);cur=null;}
+function unmount(){stop();clear();if(R&&R.domElement.parentNode){var ov=R.domElement.parentNode.querySelector('.moa-ov');if(ov)ov.remove();R.domElement.parentNode.removeChild(R.domElement);}cur=null;}
 function go(s){if(!cur)return;cur.st.t=s*DUR+1;cur.st.step=-1;}
 function toggle(){if(!cur)return true;cur.st.play=!cur.st.play;if(cur.st.play)cur.st.last=performance.now();return cur.st.play;}
 document.addEventListener('visibilitychange',function(){if(!cur)return;if(document.hidden){running=false;cancelAnimationFrame(raf);}else if(!running&&cur.frame){running=true;cur.st.last=performance.now();raf=requestAnimationFrame(cur.frame);}});
-function legend(id){var p=MOA[id];return p?TYPES[p.type].legend(p.o).filter(function(x){return x&&x[1];}).map(function(x){return [hex(x[0]),x[1]];}):[];}
-window.MOA={has:function(id){return !!MOA[id]&&!!T;},data:function(id){return MOA[id];},legend:legend,mount:mount,unmount:unmount,go:go,toggle:toggle,
+window.MOA={has:function(id){return !!MOA[id];},data:function(id){return MOA[id];},legend:function(){return [];},fx:function(id){return MOA[id]?fxOf(id,MOA[id]):'';},mount:mount,unmount:unmount,go:go,toggle:toggle,
   playing:function(){return !!(cur&&cur.st.play);},current:function(){return cur?cur.id:null;},ids:function(){return Object.keys(MOA);}};
 })();
