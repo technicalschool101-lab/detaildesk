@@ -249,6 +249,7 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
   var vw=$('#vw'),vs=$('#vs'),hasCo=slides[0].kind==='co';
   $('#vtabs').innerHTML=(hasCo?'<button data-j="co">'+esc(S.me.coName||'Company')+'</button>':'')+list.map(function(p,i){return '<button data-j="'+i+'" class="'+(v&&v.prods.indexOf(p.id)>=0?'dn':'')+'">'+esc(p.name)+'</button>';}).join('');
   vs.innerHTML=slides.map(function(s,i){if(s.kind==='co')return '<div>'+coSlide(list,v)+'</div>';if(s.kind==='moa')return '<div>'+moaSlide(s.p)+'</div>';
+    if(s.pg&&window.VABUILD&&VABUILD[pad(s.pg)]&&!S.me.buildOff)return '<div>'+vaBuild(pad(s.pg),s.p)+'</div>';
     return '<div>'+(s.src?'<img src="'+esc(s.src)+'" alt="'+esc(s.p.name)+' visual aid" loading="lazy" decoding="async">':'<div class="txt"><h1>'+esc(s.p.name)+'</h1><p>'+esc(s.p.comp)+'</p><p class="mut">'+esc(s.p.use||'')+'</p></div>')+'</div>';}).join('');
   vw.classList.add('on');var idx=-1,timerT=null,pen=$('#vpen'),pctx=pen.getContext('2d'),penOn=false,drawing=null;
   function show(i){var el=vs.children[i];if(el)vs.scrollTo({left:el.offsetLeft,behavior:'auto'});}
@@ -263,6 +264,7 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
     $('#vinfo').textContent=(s.kind==='co'?(S.me.coName||'Company'):s.p.name+(s.kind==='moa'?' · mode of action':s.pg?' · VA page '+s.pg:''))+' · '+(i+1)+'/'+slides.length;
     $$('#vtabs button').forEach(function(b){var j=b.getAttribute('data-j');b.classList.toggle('on',j==='co'?s.kind==='co':list[+j]===s.p);});
     var on=$('#vtabs button.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'});
+    vbPlay(vs.children[i]);
     if(window.MOA){if(s.kind==='moa')mountMoa(vs.children[i],s.p);else{MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();}}
     clearTimeout(timerT);if(v&&s.p)timerT=setTimeout(function(){if(v.prods.indexOf(s.p.id)<0){v.prods.push(s.p.id);if(v.planned.indexOf(s.p.id)<0)v.planned.push(s.p.id);save();if(on)on.classList.add('dn');}},2500);}
   vs.onscroll=function(){clearTimeout(vs._t);vs._t=setTimeout(onIdx,80);};
@@ -273,13 +275,14 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
       if(mode==='body')VIEW3D.mountBody(xs,(window.MOAREF&&MOAREF[p.id]&&MOAREF[p.id].org)||[]);
       else{var pc=el.querySelector('.moa-x[data-x="prot"] .v3-pick.on');protInfo(el,p,pc?pc.getAttribute('data-pdb'):VIEW3D.prot(p.id)[0][0]);}
       return;}
-    if(window.VIEW3D)VIEW3D.unmount();var stg=el.querySelector('.moa-stage'),lis=$$('.moa-st li',el),pb=el.querySelector('.moa-3d [data-mplay]');
+    if(window.VIEW3D)VIEW3D.unmount();var stg=el.querySelector('.moa-3d:not(.moa-x) .moa-stage'),lis=$$('.moa-st li',el),pb=el.querySelector('.moa-3d [data-mplay]');
     MOA.mount(stg,p.id,{onStep:function(k){lis.forEach(function(li,j){li.classList.toggle('on',j===k);li.classList.toggle('dn',j<k);});},onProg:function(f){var a=el.querySelector('.moa-st li.on i');if(a)a.style.width=(f*100).toFixed(1)+'%';}});
     if(pb)pb.textContent='Pause';}
   vs.addEventListener('click',function(e){var t=e.target.closest('.moa-tabs [data-mode],.moa-tabs [data-share]');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
     if(t.hasAttribute('data-share')){shareMoa(s.p,v);return;}
     var box=sl.querySelector('.moa'),mode=t.getAttribute('data-mode');box.setAttribute('data-mode',mode);$$('.moa-tabs [data-mode]',box).forEach(function(x){x.classList.toggle('on',x===t);});
-    var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d');if(d2)d2.hidden=mode!=='2d';d3.hidden=mode!=='3d';$$('.moa-x',box).forEach(function(x){x.hidden=x.getAttribute('data-x')!==mode;});mountMoa(sl,s.p);});
+    var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d:not(.moa-x)');if(d2)d2.hidden=mode!=='2d';d3.hidden=mode!=='3d';$$('.moa-x',box).forEach(function(x){x.hidden=x.getAttribute('data-x')!==mode;});mountMoa(sl,s.p);});
+  vs.addEventListener('click',function(e){var b=e.target.closest('.vbd');if(!b)return;var sl=b.closest('#vs>div');if(e.target.closest('[data-vbr]'))vbPlay(sl);else if(!b.classList.contains('done'))vbPlay(sl,true);});
   vs.addEventListener('click',function(e){var t=e.target.closest('[data-v3],.v3-pick');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
     if(t.classList.contains('v3-pick')){$$('.v3-pick',sl).forEach(function(x){x.classList.toggle('on',x===t);});protInfo(sl,s.p,t.getAttribute('data-pdb'));return;}
     VIEW3D.ctl(t.getAttribute('data-v3'));});
@@ -292,8 +295,19 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
   $('#vclose').onclick=close;
   function key(e){if(e.key==='ArrowRight')$('#vwnext').click();else if(e.key==='ArrowLeft')$('#vwprev').click();else if(e.key==='Escape')close();}
   document.addEventListener('keydown',key);window.addEventListener('resize',onRs);function onRs(){if(penOn)sizePen();}
-  function close(){clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
+  function close(){vbStop();clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
   requestAnimationFrame(function(){show(first);setTimeout(onIdx,60);});}
+function vaBuild(pg,p){var B=VABUILD[pg];
+  return '<div class="vbd" data-pg="'+pg+'"><img class="vb-plate" src="va/plate/'+pg+'.jpg" alt="'+esc(p.name)+' visual aid" decoding="async">'+B.map(function(b,i){var w=b[2]-b[0],h=b[3]-b[1],
+    px=w>=.999?0:b[0]/(1-w)*100,py=h>=.999?0:b[1]/(1-h)*100;
+    return '<i class="vb-e'+(i===0?' vb-t':b[4]?' vb-p':'')+'" style="left:'+(b[0]*100).toFixed(3)+'%;top:'+(b[1]*100).toFixed(3)+'%;width:'+(w*100).toFixed(3)+'%;height:'+(h*100).toFixed(3)+'%;background-image:url(va/'+pg+'.jpg);background-size:'+(100/w).toFixed(3)+'% '+(100/h).toFixed(3)+'%;background-position:'+px.toFixed(3)+'% '+py.toFixed(3)+'%"></i>';}).join('')+
+    '<button class="vb-r" data-vbr aria-label="Replay build">↻ Replay</button></div>';}
+var VBT=[];
+function vbStop(){VBT.forEach(clearTimeout);VBT=[];}
+function vbPlay(el,instant){vbStop();var box=el&&el.querySelector('.vbd');if(!box)return;var es=box.querySelectorAll('.vb-e');
+  Array.prototype.forEach.call(es,function(e){e.classList.remove('on');});box.classList.remove('done');
+  if(instant){Array.prototype.forEach.call(es,function(e){e.classList.add('on');});box.classList.add('done');return;}
+  var t=250;Array.prototype.forEach.call(es,function(e,i){VBT.push(setTimeout(function(){e.classList.add('on');if(i===es.length-1)box.classList.add('done');},t));t+=i===0?900:e.classList.contains('vb-p')?1000:650;});}
 function moaSlide(p){var d=MOA.data(p.id),m=window.MOA2D&&MOA2D.data(p.id),rl=m?MOA2D.refList(p.id):null,has2=!!m,pm=window.VIEW3D&&VIEW3D.prot(p.id);
   var steps=m?m.steps.map(function(st,i){return '<li data-s="'+i+'"><span>'+esc(st[0])+' '+MOA2D.cites(p.id,i,rl)+'</span><b><i></i></b></li>';}).join(''):d.steps.map(function(t,i){return '<li data-s="'+i+'"><span>'+esc(t)+'</span><b><i></i></b></li>';}).join('');
   return '<div class="moa" data-mode="'+(has2?'2d':'3d')+'"><div class="moa-tabs">'+(has2?'<button data-mode="2d" class="on">2D explainer</button>':'')+(window.VIEW3D?'<button data-mode="body">Body 3D</button>'+(pm?'<button data-mode="prot">Protein 3D</button>':''):'')+'<button data-mode="3d"'+(has2?'':' class="on"')+'>Cell animation</button><span class="sp"></span><button data-share="'+esc(p.id)+'" class="wa">Share on WhatsApp</button></div>'+
@@ -695,6 +709,7 @@ function vSettings(m){var size=0;try{size=(localStorage.getItem(KEY)||'').length
    '<label class="f">Address / city<input id="s_addr" value="'+esc(S.me.coAddr||'')+'"></label><label class="f">Your phone<input id="s_ph" type="tel" value="'+esc(S.me.phone||'')+'"></label>'+
    '<label class="f">WhatsApp country code<input id="s_cc" inputmode="numeric" value="'+esc(S.me.cc||'91')+'"></label></div>'+
    '<label class="row" style="margin-top:14px;cursor:pointer"><input type="checkbox" id="s_moa" style="width:24px;min-height:24px"'+(S.me.moaOff?'':' checked')+'> Show the 3D mode-of-action slide after each product’s first VA page</label>'+
+   '<label class="row" style="margin-top:10px;cursor:pointer"><input type="checkbox" id="s_bld" style="width:24px;min-height:24px"'+(S.me.buildOff?'':' checked')+'> Animate VA pages like a slideshow (title, then composition, then each point, then images)</label>'+
    '<div class="row" style="margin-top:12px"><button class="btn p" id="scos">Save</button><button class="btn" id="scop">Preview company slide</button></div></div>'+
    '<h2 style="margin-top:24px">Backup</h2><div class="card" style="max-width:720px"><p class="sm" style="margin-top:0">Everything stays on this iPad only. Download a backup every week and keep it in Files. You can restore it here, or move it to a new device.</p>'+
    '<div class="row"><button class="btn t" id="sexp">Download backup</button><label class="btn" style="position:relative;overflow:hidden">Restore backup<input type="file" id="simp" accept=".json,application/json" style="position:absolute;inset:0;opacity:0"></label></div>'+
@@ -702,8 +717,9 @@ function vSettings(m){var size=0;try{size=(localStorage.getItem(KEY)||'').length
    '<div class="row"><button class="btn s" id="sold">Delete routes older than 60 days</button><button class="btn s d" id="sreset">Erase all data</button>'+(S.doctors.length?'':'<button class="btn s" id="sdemo">Load sample data</button>')+'</div></div>'+
    '<h2 style="margin-top:24px">Install on iPad</h2><div class="card" style="max-width:720px"><ol class="sm" style="margin:0;padding-left:20px"><li>Open this app’s link in Safari.</li><li>Tap Share › <b>Add to Home Screen</b>. Open it from the home-screen icon from then on: it works offline and keeps its own data.</li><li>Allow Location when asked. For route tracking keep the app open during field work; iPadOS pauses location when the screen locks or you switch apps.</li><li>A Wi-Fi-only iPad finds location from nearby Wi-Fi, so routes are rough. A Cellular iPad has GPS and gives accurate routes.</li></ol></div>';
   $('#ssave').onclick=function(){S.me.name=$('#s_name').value.trim();S.me.hq=$('#s_hq').value.trim();S.me.awake=$('#s_aw').checked;save(true);wake();toast('Saved');};
-  function coSave(){S.me.coName=$('#s_co').value.trim();S.me.coTag=$('#s_tag').value.trim();S.me.coDiv=$('#s_div').value.trim();S.me.coWeb=$('#s_web').value.trim();S.me.coAddr=$('#s_addr').value.trim();S.me.phone=$('#s_ph').value.trim();S.me.cc=($('#s_cc').value||'91').replace(/\D/g,'')||'91';S.me.moaOff=!$('#s_moa').checked;save(true);}
+  function coSave(){S.me.coName=$('#s_co').value.trim();S.me.coTag=$('#s_tag').value.trim();S.me.coDiv=$('#s_div').value.trim();S.me.coWeb=$('#s_web').value.trim();S.me.coAddr=$('#s_addr').value.trim();S.me.phone=$('#s_ph').value.trim();S.me.cc=($('#s_cc').value||'91').replace(/\D/g,'')||'91';S.me.moaOff=!$('#s_moa').checked;S.me.buildOff=!$('#s_bld').checked;save(true);}
   $('#scos').onclick=function(){coSave();toast('Company slide saved');};
+  $('#s_bld').onchange=function(){S.me.buildOff=!this.checked;save(true);};$('#s_moa').onchange=function(){S.me.moaOff=!this.checked;save(true);};
   $('#scop').onclick=function(){coSave();var demo=prods().slice(0,3);viewer(demo,0,null,{co:true});};
   if($('#s_logox'))$('#s_logox').onclick=function(){S.me.logo='';save(true);render();};
   $('#s_logof').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var W=Math.min(640,im.width),H=Math.round(im.height*W/im.width),c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0,W,H);

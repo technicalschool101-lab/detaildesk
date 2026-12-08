@@ -118,6 +118,12 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #vs{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
 #vs>div{flex:0 0 100%;scroll-snap-align:center;display:grid;place-items:center;padding:6px}
 #vs img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;background:#fff}
+.vbd{position:relative;aspect-ratio:1500/972;width:min(100%,calc((100dvh - 150px)*1.5432));border-radius:6px;overflow:hidden;background:#fff}
+.vb-plate{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border-radius:0!important}
+.vb-e{position:absolute;display:block;background-repeat:no-repeat;opacity:0;transform:translateY(14px);transition:opacity .55s ease,transform .6s cubic-bezier(.2,.8,.2,1),clip-path .8s ease}
+.vb-e.vb-t{transform:scale(.82)}.vb-e.vb-p{transform:none;clip-path:inset(0 100% 0 0)}
+.vb-e.on{opacity:1;transform:none;clip-path:inset(0 0 0 0)}
+.vb-r{position:absolute;right:10px;bottom:10px;min-height:34px;padding:0 12px;border-radius:99px;border:0;background:rgba(11,20,34,.55);color:#fff;font-size:13px;font-weight:650;opacity:0;transition:opacity .3s}.vbd.done .vb-r{opacity:1}
 #vs .txt{background:#fff;color:#1c1a1d;border-radius:12px;padding:40px;max-width:760px;text-align:center}
 #vw .vb{display:flex;gap:10px;align-items:center;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
 #vw .vb .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
@@ -242,6 +248,6 @@ a.btn.off{opacity:.5}
 <script src="moa.js"></script><script src="view3d.js"></script>
 <script src="refs.js"></script>
 <script src="moa2d.js"></script>
-<script src="app.js"></script>
+<script src="va/build.js"></script><script src="app.js"></script>
 </body>
 </html>
