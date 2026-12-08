@@ -265,10 +265,12 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
     $$('#vtabs button').forEach(function(b){var j=b.getAttribute('data-j');b.classList.toggle('on',j==='co'?s.kind==='co':list[+j]===s.p);});
     var on=$('#vtabs button.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'});
     vbPlay(vs.children[i]);
-    if(window.MOA){if(s.kind==='moa')mountMoa(vs.children[i],s.p);else{MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();}}
+    if(window.MOA){if(s.kind==='moa')mountMoa(vs.children[i],s.p);else{MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();if(window.MOAPPTUI)MOAPPTUI.stop();}}
     clearTimeout(timerT);if(v&&s.p)timerT=setTimeout(function(){if(v.prods.indexOf(s.p.id)<0){v.prods.push(s.p.id);if(v.planned.indexOf(s.p.id)<0)v.planned.push(s.p.id);save();if(on)on.classList.add('dn');}},2500);}
   vs.onscroll=function(){clearTimeout(vs._t);vs._t=setTimeout(onIdx,80);};
   function mountMoa(el,p){var box=el.querySelector('.moa'),mode=box.getAttribute('data-mode');
+    if(window.MOAPPTUI&&mode!=='ppt')MOAPPTUI.stop();
+    if(mode==='ppt'){MOA.unmount();if(window.VIEW3D)VIEW3D.unmount();if(window.MOA2D)MOA2D.stop();MOAPPTUI.start(el,p);return;}
     if(mode==='2d'){MOA.unmount();if(window.VIEW3D)VIEW3D.unmount();MOA2D.start(el,p);return;}
     if(window.MOA2D)MOA2D.stop();
     if(mode==='body'||mode==='prot'){MOA.unmount();var xs=el.querySelector('.moa-x[data-x="'+mode+'"] .moa-stage');
@@ -281,7 +283,7 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
   vs.addEventListener('click',function(e){var t=e.target.closest('.moa-tabs [data-mode],.moa-tabs [data-share]');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
     if(t.hasAttribute('data-share')){shareMoa(s.p,v);return;}
     var box=sl.querySelector('.moa'),mode=t.getAttribute('data-mode');box.setAttribute('data-mode',mode);$$('.moa-tabs [data-mode]',box).forEach(function(x){x.classList.toggle('on',x===t);});
-    var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d:not(.moa-x)');if(d2)d2.hidden=mode!=='2d';d3.hidden=mode!=='3d';$$('.moa-x',box).forEach(function(x){x.hidden=x.getAttribute('data-x')!==mode;});mountMoa(sl,s.p);});
+    var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d:not(.moa-x)');if(d2)d2.hidden=mode!=='2d';var dp=box.querySelector('.moa-ppt');if(dp)dp.hidden=mode!=='ppt';d3.hidden=mode!=='3d';$$('.moa-x',box).forEach(function(x){x.hidden=x.getAttribute('data-x')!==mode;});mountMoa(sl,s.p);});
   vs.addEventListener('click',function(e){var b=e.target.closest('.vbd');if(!b)return;var sl=b.closest('#vs>div');if(e.target.closest('[data-vbr]'))vbPlay(sl);else if(!b.classList.contains('done'))vbPlay(sl,true);});
   vs.addEventListener('click',function(e){var t=e.target.closest('[data-v3],.v3-pick');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
     if(t.classList.contains('v3-pick')){$$('.v3-pick',sl).forEach(function(x){x.classList.toggle('on',x===t);});protInfo(sl,s.p,t.getAttribute('data-pdb'));return;}
@@ -295,7 +297,7 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
   $('#vclose').onclick=close;
   function key(e){if(e.key==='ArrowRight')$('#vwnext').click();else if(e.key==='ArrowLeft')$('#vwprev').click();else if(e.key==='Escape')close();}
   document.addEventListener('keydown',key);window.addEventListener('resize',onRs);function onRs(){if(penOn)sizePen();}
-  function close(){vbStop();clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
+  function close(){vbStop();clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();if(window.MOAPPTUI)MOAPPTUI.stop();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
   requestAnimationFrame(function(){show(first);setTimeout(onIdx,60);});}
 function vaBuild(pg,p){var B=VABUILD[pg];
   return '<div class="vbd" data-pg="'+pg+'"><img class="vb-plate" src="va/plate/'+pg+'.jpg" alt="'+esc(p.name)+' visual aid" decoding="async">'+B.map(function(b,i){var w=b[2]-b[0],h=b[3]-b[1],
@@ -310,10 +312,11 @@ function vbPlay(el,instant){vbStop();var box=el&&el.querySelector('.vbd');if(!bo
   var t=250;Array.prototype.forEach.call(es,function(e,i){VBT.push(setTimeout(function(){e.classList.add('on');if(i===es.length-1)box.classList.add('done');},t));t+=i===0?900:e.classList.contains('vb-p')?1000:650;});}
 function moaSlide(p){var d=MOA.data(p.id),m=window.MOA2D&&MOA2D.data(p.id),rl=m?MOA2D.refList(p.id):null,has2=!!m,pm=window.VIEW3D&&VIEW3D.prot(p.id);
   var steps=m?m.steps.map(function(st,i){return '<li data-s="'+i+'"><span>'+esc(st[0])+' '+MOA2D.cites(p.id,i,rl)+'</span><b><i></i></b></li>';}).join(''):d.steps.map(function(t,i){return '<li data-s="'+i+'"><span>'+esc(t)+'</span><b><i></i></b></li>';}).join('');
-  return '<div class="moa" data-mode="'+(has2?'2d':'3d')+'"><div class="moa-tabs">'+(has2?'<button data-mode="2d" class="on">2D explainer</button>':'')+(window.VIEW3D?'<button data-mode="body">Body 3D</button>'+(pm?'<button data-mode="prot">Protein 3D</button>':''):'')+'<button data-mode="3d"'+(has2?'':' class="on"')+'>Cell animation</button><span class="sp"></span><button data-share="'+esc(p.id)+'" class="wa">Share on WhatsApp</button></div>'+
-  '<div class="moa-body">'+(has2?'<div class="moa-2d">'+MOA2D.html(p)+'</div>':'')+
+  var hp=window.MOAPPTUI&&MOAPPTUI.has(p.id),m0=hp?'ppt':has2?'2d':'3d';
+  return '<div class="moa" data-mode="'+m0+'"><div class="moa-tabs">'+(hp?'<button data-mode="ppt" class="on">MoA slides</button>':'')+(has2?'<button data-mode="2d"'+(m0==='2d'?' class="on"':'')+'>2D explainer</button>':'')+(window.VIEW3D?'<button data-mode="body">Body 3D</button>'+(pm?'<button data-mode="prot">Protein 3D</button>':''):'')+'<button data-mode="3d"'+(m0==='3d'?' class="on"':'')+'>Cell animation</button><span class="sp"></span><button data-share="'+esc(p.id)+'" class="wa">Share on WhatsApp</button></div>'+
+  '<div class="moa-body">'+(hp?'<div class="moa-ppt">'+MOAPPTUI.html(p)+'</div>':'')+(has2?'<div class="moa-2d"'+(m0==='2d'?'':' hidden')+'>'+MOA2D.html(p)+'</div>':'')+
   (window.VIEW3D?bodyPane(p)+(pm?protPane(p,pm):''):'')+
-  '<div class="moa-3d"'+(has2?' hidden':'')+'><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Mode of action · drag the model to rotate</div><h2>'+esc(p.name)+'</h2><div class="moa-comp">'+esc(p.comp)+'</div>'+
+  '<div class="moa-3d"'+(m0==='3d'?'':' hidden')+'><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Mode of action · drag the model to rotate</div><h2>'+esc(p.name)+'</h2><div class="moa-comp">'+esc(p.comp)+'</div>'+
   '<ol class="moa-st">'+steps+'</ol>'+
   '<div class="moa-ctl"><button data-mprev aria-label="Previous step">‹ Step</button><button data-mplay>Pause</button><button data-mnext aria-label="Next step">Step ›</button></div>'+
   (m?'<details class="m2-ref"><summary>References ('+rl.list.length+')</summary>'+MOA2D.refsHtml(p.id)+'</details>':'')+
