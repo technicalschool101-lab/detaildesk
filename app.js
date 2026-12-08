@@ -263,18 +263,26 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
     $('#vinfo').textContent=(s.kind==='co'?(S.me.coName||'Company'):s.p.name+(s.kind==='moa'?' · mode of action':s.pg?' · VA page '+s.pg:''))+' · '+(i+1)+'/'+slides.length;
     $$('#vtabs button').forEach(function(b){var j=b.getAttribute('data-j');b.classList.toggle('on',j==='co'?s.kind==='co':list[+j]===s.p);});
     var on=$('#vtabs button.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'});
-    if(window.MOA){if(s.kind==='moa')mountMoa(vs.children[i],s.p);else{MOA.unmount();if(window.MOA2D)MOA2D.stop();}}
+    if(window.MOA){if(s.kind==='moa')mountMoa(vs.children[i],s.p);else{MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();}}
     clearTimeout(timerT);if(v&&s.p)timerT=setTimeout(function(){if(v.prods.indexOf(s.p.id)<0){v.prods.push(s.p.id);if(v.planned.indexOf(s.p.id)<0)v.planned.push(s.p.id);save();if(on)on.classList.add('dn');}},2500);}
   vs.onscroll=function(){clearTimeout(vs._t);vs._t=setTimeout(onIdx,80);};
   function mountMoa(el,p){var box=el.querySelector('.moa'),mode=box.getAttribute('data-mode');
-    if(mode==='2d'){MOA.unmount();MOA2D.start(el,p);return;}
-    if(window.MOA2D)MOA2D.stop();var stg=el.querySelector('.moa-stage'),lis=$$('.moa-st li',el),pb=el.querySelector('.moa-3d [data-mplay]');
+    if(mode==='2d'){MOA.unmount();if(window.VIEW3D)VIEW3D.unmount();MOA2D.start(el,p);return;}
+    if(window.MOA2D)MOA2D.stop();
+    if(mode==='body'||mode==='prot'){MOA.unmount();var xs=el.querySelector('.moa-x[data-x="'+mode+'"] .moa-stage');
+      if(mode==='body')VIEW3D.mountBody(xs,(window.MOAREF&&MOAREF[p.id]&&MOAREF[p.id].org)||[]);
+      else{var pc=el.querySelector('.moa-x[data-x="prot"] .v3-pick.on');protInfo(el,p,pc?pc.getAttribute('data-pdb'):VIEW3D.prot(p.id)[0][0]);}
+      return;}
+    if(window.VIEW3D)VIEW3D.unmount();var stg=el.querySelector('.moa-stage'),lis=$$('.moa-st li',el),pb=el.querySelector('.moa-3d [data-mplay]');
     MOA.mount(stg,p.id,{onStep:function(k){lis.forEach(function(li,j){li.classList.toggle('on',j===k);li.classList.toggle('dn',j<k);});},onProg:function(f){var a=el.querySelector('.moa-st li.on i');if(a)a.style.width=(f*100).toFixed(1)+'%';}});
     if(pb)pb.textContent='Pause';}
   vs.addEventListener('click',function(e){var t=e.target.closest('.moa-tabs [data-mode],.moa-tabs [data-share]');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
     if(t.hasAttribute('data-share')){shareMoa(s.p,v);return;}
     var box=sl.querySelector('.moa'),mode=t.getAttribute('data-mode');box.setAttribute('data-mode',mode);$$('.moa-tabs [data-mode]',box).forEach(function(x){x.classList.toggle('on',x===t);});
-    var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d');if(d2)d2.hidden=mode!=='2d';d3.hidden=mode!=='3d';mountMoa(sl,s.p);});
+    var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d');if(d2)d2.hidden=mode!=='2d';d3.hidden=mode!=='3d';$$('.moa-x',box).forEach(function(x){x.hidden=x.getAttribute('data-x')!==mode;});mountMoa(sl,s.p);});
+  vs.addEventListener('click',function(e){var t=e.target.closest('[data-v3],.v3-pick');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
+    if(t.classList.contains('v3-pick')){$$('.v3-pick',sl).forEach(function(x){x.classList.toggle('on',x===t);});protInfo(sl,s.p,t.getAttribute('data-pdb'));return;}
+    VIEW3D.ctl(t.getAttribute('data-v3'));});
   vs.onclick=function(e){var b=e.target.closest('[data-s],[data-mplay],[data-mprev],[data-mnext],[data-goto]');if(!b||!window.MOA)return;if(b.closest('.moa-2d'))return;var el=b.closest('.moa'),cur=$$('.moa-st li',el||vs).findIndex(function(li){return li.classList.contains('on');}),n=$$('.moa-st li',el||vs).length;
     if(b.hasAttribute('data-goto')){var j=+b.getAttribute('data-goto');for(var q=0;q<slides.length;q++)if(slides[q].p===list[j]){show(q);break;}return;}
     if(b.hasAttribute('data-s'))MOA.go(+b.getAttribute('data-s'));else if(b.hasAttribute('data-mprev'))MOA.go(Math.max(0,cur-1));else if(b.hasAttribute('data-mnext'))MOA.go(Math.min(n-1,cur+1));
@@ -284,17 +292,33 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
   $('#vclose').onclick=close;
   function key(e){if(e.key==='ArrowRight')$('#vwnext').click();else if(e.key==='ArrowLeft')$('#vwprev').click();else if(e.key==='Escape')close();}
   document.addEventListener('keydown',key);window.addEventListener('resize',onRs);function onRs(){if(penOn)sizePen();}
-  function close(){clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();if(window.MOA2D)MOA2D.stop();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
+  function close(){clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();if(window.MOA2D)MOA2D.stop();if(window.VIEW3D)VIEW3D.unmount();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
   requestAnimationFrame(function(){show(first);setTimeout(onIdx,60);});}
-function moaSlide(p){var d=MOA.data(p.id),m=window.MOA2D&&MOA2D.data(p.id),rl=m?MOA2D.refList(p.id):null,has2=!!m;
+function moaSlide(p){var d=MOA.data(p.id),m=window.MOA2D&&MOA2D.data(p.id),rl=m?MOA2D.refList(p.id):null,has2=!!m,pm=window.VIEW3D&&VIEW3D.prot(p.id);
   var steps=m?m.steps.map(function(st,i){return '<li data-s="'+i+'"><span>'+esc(st[0])+' '+MOA2D.cites(p.id,i,rl)+'</span><b><i></i></b></li>';}).join(''):d.steps.map(function(t,i){return '<li data-s="'+i+'"><span>'+esc(t)+'</span><b><i></i></b></li>';}).join('');
-  return '<div class="moa" data-mode="'+(has2?'2d':'3d')+'"><div class="moa-tabs">'+(has2?'<button data-mode="2d" class="on">2D explainer</button>':'')+'<button data-mode="3d"'+(has2?'':' class="on"')+'>3D model</button><span class="sp"></span><button data-share="'+esc(p.id)+'" class="wa">Share on WhatsApp</button></div>'+
+  return '<div class="moa" data-mode="'+(has2?'2d':'3d')+'"><div class="moa-tabs">'+(has2?'<button data-mode="2d" class="on">2D explainer</button>':'')+(window.VIEW3D?'<button data-mode="body">Body 3D</button>'+(pm?'<button data-mode="prot">Protein 3D</button>':''):'')+'<button data-mode="3d"'+(has2?'':' class="on"')+'>Cell animation</button><span class="sp"></span><button data-share="'+esc(p.id)+'" class="wa">Share on WhatsApp</button></div>'+
   '<div class="moa-body">'+(has2?'<div class="moa-2d">'+MOA2D.html(p)+'</div>':'')+
+  (window.VIEW3D?bodyPane(p)+(pm?protPane(p,pm):''):'')+
   '<div class="moa-3d"'+(has2?' hidden':'')+'><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Mode of action · drag the model to rotate</div><h2>'+esc(p.name)+'</h2><div class="moa-comp">'+esc(p.comp)+'</div>'+
   '<ol class="moa-st">'+steps+'</ol>'+
   '<div class="moa-ctl"><button data-mprev aria-label="Previous step">‹ Step</button><button data-mplay>Pause</button><button data-mnext aria-label="Next step">Step ›</button></div>'+
   (m?'<details class="m2-ref"><summary>References ('+rl.list.length+')</summary>'+MOA2D.refsHtml(p.id)+'</details>':'')+
   '<div class="moa-note">Simplified illustration. Check claims against the cited sources and your company’s approved material.</div></div></div></div></div>';}
+function bodyPane(p){var r=window.MOAREF&&MOAREF[p.id],org=VIEW3D.orgKeys(r?r.org:[]),f=org.some(function(k){return k==='uterus'||k==='ovary';});
+  return '<div class="moa-x moa-3d" data-x="body" hidden><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Real 3D anatomy · drag to rotate · pinch to zoom</div><h2>'+esc(p.name)+'</h2><div class="moa-comp">'+esc(p.comp)+'</div>'+
+  '<div class="v3-h">Where it acts</div><div class="m2-orgs">'+org.map(function(k){return '<span>'+esc(VIEW3D.orgName(k))+'</span>';}).join('')+'</div>'+
+  (r&&r.site?'<p class="v3-p">'+esc(r.site)+'</p>':'')+
+  '<div class="moa-ctl"><button data-v3="whole">Whole body</button><button data-v3="organ">Zoom to organ</button></div>'+
+  '<div class="anat-credit">Organ meshes: '+(f?'HuBMAP 3D Reference Organ Set, female v1.5 (Browne &amp; Schlehlein, CC BY 4.0)':'BodyParts3D © DBCLS (CC BY 4.0)')+', simplified for the iPad.'+(f?'':' This male model has airways but no lung tissue, and no peripheral nerves.')+'</div></div></div>';}
+function protPane(p,pm){return '<div class="moa-x moa-3d" data-x="prot" hidden><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Drug target · real crystal structure · drag to rotate</div><h2>'+esc(p.name)+'</h2>'+
+  (pm.length>1?'<div class="v3-picks">'+pm.map(function(x,i){return '<button class="v3-pick'+(i?'':' on')+'" data-pdb="'+x[0]+'">'+esc(VIEW3D.title(x[0]))+'</button>';}).join('')+'</div>':'')+
+  '<div class="v3-info"></div><div class="moa-ctl"><button data-v3="whole">Whole protein</button><button data-v3="site">Binding site</button></div>'+
+  '<div class="anat-credit">Structure data: RCSB Protein Data Bank (CC0). The ribbon follows the protein backbone, coloured from the start of the chain (blue) to the end (red).</div></div></div>';}
+function protInfo(el,p,id){var pm=VIEW3D.prot(p.id)||[],row=pm.filter(function(x){return x[0]===id;})[0]||pm[0];if(!row)return;var box=el.querySelector('.moa-x[data-x="prot"]'),inf=box.querySelector('.v3-info');
+  inf.innerHTML='<div class="v3-h">'+esc(VIEW3D.title(row[0]))+'</div><p class="v3-p">'+esc(row[1])+'</p><p class="v3-p v3-src">Loading…</p>';
+  VIEW3D.mountProt(box.querySelector('.moa-stage'),row[0]);
+  var tries=0;(function w(){var d=VIEW3D.data();if(d&&d.id===row[0].toUpperCase()){inf.querySelector('.v3-src').innerHTML=esc(d.t)+(d.lig?'<br>Bound molecule: <b>'+esc(d.lig.n)+'</b>'+(d.pkr?' · '+d.pkr+' residues around it':''):'')+'<br>Source: <a href="https://www.rcsb.org/structure/'+d.id+'" target="_blank" rel="noopener">RCSB PDB '+d.id+'</a> · doi:'+esc(d.doi);
+      box.querySelector('[data-v3="site"]').hidden=!d.lig;return;}if(++tries<60)setTimeout(w,150);else inf.querySelector('.v3-src').textContent='Structure needs one online visit to download.';})();}
 function coSlide(list,v){var me=S.me,dc=v?doc(v.doc):null,has=!!(me.coName||me.logo);
   return '<div class="co"><div class="co-band"></div><div class="co-in">'+(me.logo?'<img class="co-logo" src="'+me.logo+'" alt="Company logo">':'<div class="co-logo co-ph">'+esc((me.coName||'Your company').split(/\s+/).map(function(w){return w[0];}).join('').slice(0,3).toUpperCase())+'</div>')+
     '<h1>'+esc(me.coName||'Your company name')+'</h1>'+(me.coTag?'<p class="co-tag">'+esc(me.coTag)+'</p>':'')+

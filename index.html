@@ -127,6 +127,12 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .moa{width:100%;height:100%;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 30% 40%,#16243b 0%,#0b1422 70%);border-radius:10px;overflow:hidden;color:#eef3fb;text-align:left}
 .moa-body{flex:1;min-height:0;display:flex}.moa-body>div{flex:1;min-width:0;min-height:0}
 .moa-3d{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.moa-3d[hidden],.moa-2d[hidden]{display:none!important}
+.moa-x .moa-stage{position:relative}.v3-ov{position:absolute;inset:0;pointer-events:none}.v3-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px;color:#b9c8de;background:rgba(10,20,36,.7);padding:8px 14px;border-radius:8px;max-width:80%;text-align:center}
+.v3-l.v3-org span{background:#ff3d7a;color:#fff}.v3-l.v3-drug span{background:#ff3d7a;color:#fff;font-weight:700}
+.v3-h{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#8fb3e8;margin:12px 0 6px}.v3-p{font-size:14px;line-height:1.45;color:#d8e2f1;margin:6px 0}.v3-src{font-size:12.5px;color:#a9b8cf}.v3-src a{color:#8fd0ff}
+.v3-picks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.v3-pick{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#e4ecf8;border-radius:16px;padding:6px 12px;font-size:13px}.v3-pick.on{background:#ff3d7a;border-color:#ff3d7a;color:#fff}
+.moa-x .m2-orgs{justify-content:flex-start}.moa-x .anat-credit{text-align:left;margin-top:12px;font-size:11px}.moa-tabs{overflow-x:auto;-webkit-overflow-scrolling:touch}.moa-tabs button{flex:0 0 auto}
+
 .moa-tabs{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
 .moa-tabs button{min-height:38px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#cfd8ea;font-weight:650;font-size:14px}
 .moa-tabs button.on{background:#fff;color:#0b1422}.moa-tabs .sp{flex:1}.moa-tabs button.wa{background:#1fa855;border-color:#1fa855;color:#fff}
@@ -233,7 +239,7 @@ a.btn.off{opacity:.5}
 <script src="products.js"></script>
 <script src="lib/leaflet.js"></script>
 <script src="lib/three.min.js"></script>
-<script src="moa.js"></script>
+<script src="moa.js"></script><script src="view3d.js"></script>
 <script src="refs.js"></script>
 <script src="moa2d.js"></script>
 <script src="app.js"></script>
