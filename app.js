@@ -52,11 +52,22 @@ var LAST=null,watchId=null;
 function onPos(p){var c=p.coords;LAST={lat:c.latitude,lng:c.longitude,acc:c.accuracy,t:Date.now()};var d=today(),day=S.days[d];
   if(!day||!day.on||c.accuracy>150)return;var tr=S.tracks[d]||(S.tracks[d]=[]),pt=[+c.latitude.toFixed(6),+c.longitude.toFixed(6),Date.now()],l=tr[tr.length-1];
   if(!l||hav(l,pt)>25||(pt[2]-l[2]>180000&&hav(l,pt)>8)){tr.push(pt);save();var k=$('#kmlive');if(k)k.textContent=km(tr).toFixed(1);}}
-function onPosErr(e){if(e.code===1)toast('Location permission denied. Allow it in Settings › Safari › Location.');}
+var errShown=0;
+function onPosErr(e,force){if(!force&&Date.now()-errShown<60000)return;errShown=Date.now();
+  if(e.code===1)locHelp('Location is blocked for DetailDesk.');
+  else if(e.code===3)toast('Location is taking too long. Move near a window or turn Wi-Fi on, then try again.');
+  else toast('iPad could not find your location. Turn on Wi-Fi (a Wi-Fi-only iPad needs it for location) and try again.');}
+function locHelp(title){$$('.toast').forEach(function(x){x.remove();});var d=document.createElement('div');d.className='dlg';d.innerHTML='<div><h2>'+esc(title)+'</h2><ol class="sm" style="padding-left:20px;margin:0 0 14px"><li>iPad <b>Settings › Privacy &amp; Security › Location Services</b>: turn it <b>On</b>.</li><li>In the same list tap <b>Safari Websites</b>: choose <b>While Using the App</b> and turn <b>Precise Location</b> on.</li><li>In Safari, open the DetailDesk link, tap <b>aA › Website Settings › Location</b>: choose <b>Allow</b>.</li><li>Close DetailDesk fully (swipe it away) and open it again from the home screen icon.</li></ol><div class="row" style="justify-content:flex-end"><button class="btn p" data-x>OK</button></div></div>';document.body.appendChild(d);d.onclick=function(e){if(e.target===d||e.target.hasAttribute('data-x'))d.remove();};}
 function startWatch(){if(watchId!==null||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(onPos,onPosErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});}
 function stopWatch(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;}
-function getLoc(cb){if(LAST&&Date.now()-LAST.t<60000)return cb(LAST);if(!navigator.geolocation){toast('Location not available');return cb(null);}
-  navigator.geolocation.getCurrentPosition(function(p){onPos(p);cb(LAST);},function(e){onPosErr(e);cb(null);},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});}
+function getLoc(cb,quiet){if(LAST&&Date.now()-LAST.t<60000)return cb(LAST);
+  if(!navigator.geolocation||!window.isSecureContext){if(!quiet)toast('Location needs the https link (technicalschool101-lab.github.io/detaildesk).');return cb(null);}
+  if(!quiet)toast('Finding your location…');var g=navigator.geolocation;
+  g.getCurrentPosition(function(p){onPos(p);cb(LAST);},function(e){
+    if(e.code===1){if(!quiet)onPosErr(e,true);return cb(null);}
+    // retry without GPS (Wi-Fi based), accepting a recent fix
+    g.getCurrentPosition(function(p){onPos(p);cb(LAST);},function(e2){if(!quiet)onPosErr(e2,true);cb(null);},{enableHighAccuracy:false,timeout:25000,maximumAge:300000});
+  },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});}
 function navUrl(o){return 'https://maps.apple.com/?daddr='+o.lat+','+o.lng;}
 function gUrl(o){return 'https://www.google.com/maps/dir/?api=1&destination='+o.lat+','+o.lng;}
 /* screen wake lock (iPadOS 16.4+) */
@@ -423,7 +434,7 @@ function vMap(m){var vs=dayVisits(mapDate).filter(function(v){return v.tout;}).s
   MAP.on('popupopen',function(e){var a=e.popup.getElement().querySelector('[data-od]');if(a)a.onclick=function(ev){ev.preventDefault();doctorPanel(a.getAttribute('data-od'));};});
   $('#mdate').onchange=function(){if(this.value){mapDate=this.value;render();}};$('#mpatch').onchange=function(){mapPatch=this.value;render();};
   $('#mseg').onclick=function(e){var b=e.target.closest('button');if(!b)return;var k=b.getAttribute('data-k');mapShow[k]=!mapShow[k];render();};
-  $('#mme').onclick=function(){getLoc(function(l){if(!l||!MAP)return;L.circleMarker([l.lat,l.lng],{radius:9,color:'#fff',weight:3,fillColor:'#2f5fb3',fillOpacity:1}).addTo(MAP).bindPopup('You (±'+Math.round(l.acc)+' m)').openPopup();MAP.setView([l.lat,l.lng],16);});};
+  $('#mme').onclick=function(){getLoc(function(l){if(!l||!MAP)return;L.circle([l.lat,l.lng],{radius:Math.min(l.acc,2000),color:'#2f5fb3',weight:1,fillOpacity:.12}).addTo(MAP);L.circleMarker([l.lat,l.lng],{radius:9,color:'#fff',weight:3,fillColor:'#2f5fb3',fillOpacity:1}).addTo(MAP).bindPopup('You (±'+Math.round(l.acc)+' m)').openPopup();MAP.setView([l.lat,l.lng],16);});};
   $('#mlist').onclick=function(e){var t=e.target.closest('[data-fly]');if(t&&t.getAttribute('data-fly')&&MAP){var p=t.getAttribute('data-fly').split(',');MAP.setView([+p[0],+p[1]],17);}};}
 var _render=render;render=function(){$('#main').style.padding='';_render();};
 
