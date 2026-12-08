@@ -2,7 +2,7 @@
 'use strict';
 /* ---------- storage ---------- */
 var KEY='detaildesk.v1';
-function blank(){return {me:{name:'',hq:'',awake:false},doctors:[],chemists:[],patches:[],plans:{},visits:[],cvisits:[],tracks:{},days:{},prodx:[],active:null,appts:{}};}
+function blank(){return {me:{name:'',hq:'',awake:false},doctors:[],chemists:[],patches:[],plans:{},visits:[],cvisits:[],tracks:{},days:{},prodx:[],active:null,appts:{},updates:[],shares:[]};}
 var S=(function(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object'){var b=blank();for(var k in s)b[k]=s[k];return b;}}catch(e){}return blank();})();
 var saveT=null;
 function save(now){clearTimeout(saveT);var f=function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Storage is full. Export a backup in Settings and clear old routes.');}};if(now)f();else saveT=setTimeout(f,150);}
@@ -216,7 +216,7 @@ function visitPanel(vid){var v=visit(vid);if(!v)return;var dc=doc(v.doc)||{name:
       '<div class="sec">Products for this call · tick what you detailed</div><div class="list" id="vplist">'+list.map(function(id,i){var p=prod(id);if(!p)return '';var ok=v.prods.indexOf(id)>=0;
         return '<div class="pr'+(ok?' ok':'')+'"><button class="chk'+(ok?' on':'')+'" data-tick="'+id+'" aria-label="Detailed">'+(ok?'✓':'')+'</button>'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="" loading="lazy">':'<div class="ph"></div>')+
         '<div style="flex:1"><b>'+esc(p.name)+'</b><div class="sm mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.comp)+'</div></div><button class="btn s" data-show="'+i+'">Show</button><button class="btn s" data-rm="'+id+'" aria-label="Remove">×</button></div>';}).join('')+'</div>'+
-      '<button class="btn s" id="vadd" style="margin-top:8px">+ Add product</button>'+
+      '<div class="row" style="margin-top:8px"><button class="btn s" id="vadd">+ Add product</button><button class="btn s t" id="vwa">Share on WhatsApp</button></div>'+
       '<div class="sec">Call notes</div><div class="grid2"><label class="f">Samples / inputs given<input id="vs1" value="'+esc(v.samples)+'" placeholder="e.g. Rejudeep-NT 2 strips"></label>'+
       '<label class="f">Doctor response<select id="vfb">'+['','Will prescribe','Already prescribing','Positive','Neutral','Not interested','Needs more data'].map(function(o){return '<option'+(o===v.fb?' selected':'')+'>'+o+'</option>';}).join('')+'</select></label></div>'+
       '<label class="f" style="margin-top:10px">Remarks / queries<textarea id="vnotes">'+esc(v.notes)+'</textarea></label>'+
@@ -228,6 +228,7 @@ function visitPanel(vid){var v=visit(vid);if(!v)return;var dc=doc(v.doc)||{name:
       if(t.hasAttribute('data-show')){viewer(list.map(prod).filter(Boolean),+t.getAttribute('data-show'),v,{jump:true});return;}
       if(t.hasAttribute('data-tick')){var id=t.getAttribute('data-tick'),k=v.prods.indexOf(id);if(k>=0)v.prods.splice(k,1);else v.prods.push(id);save();refresh();return;}
       if(t.hasAttribute('data-rm')){var r=t.getAttribute('data-rm');v.planned=v.planned.filter(function(x){return x!==r;});v.prods=v.prods.filter(function(x){return x!==r;});save();refresh();return;}
+      if(t.id==='vwa'){save();callShare(v);return;}
       if(t.id==='vadd'){pickProduct(function(pid){if(v.planned.indexOf(pid)<0)v.planned.push(pid);save();refresh();});return;}
       if(t.id==='vend'){v.tout=Date.now();if(S.active===v.id)S.active=null;if(v.next)dc.nextVisit=v.next;save(true);closePanel();toast('Call saved · '+dur(v.tout-v.tin));return;}
       if(t.id==='vsave'){if(v.next)dc.nextVisit=v.next;save(true);closePanel();toast('Saved');return;}
@@ -262,12 +263,19 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
     $('#vinfo').textContent=(s.kind==='co'?(S.me.coName||'Company'):s.p.name+(s.kind==='moa'?' · mode of action':s.pg?' · VA page '+s.pg:''))+' · '+(i+1)+'/'+slides.length;
     $$('#vtabs button').forEach(function(b){var j=b.getAttribute('data-j');b.classList.toggle('on',j==='co'?s.kind==='co':list[+j]===s.p);});
     var on=$('#vtabs button.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'});
-    if(window.MOA){if(s.kind==='moa'){var el=vs.children[i],stg=el.querySelector('.moa-stage'),lis=$$('.moa-st li',el),pb=el.querySelector('[data-mplay]');
-        MOA.mount(stg,s.p.id,{onStep:function(k){lis.forEach(function(li,j){li.classList.toggle('on',j===k);li.classList.toggle('dn',j<k);});},onProg:function(f){var a=el.querySelector('.moa-st li.on i');if(a)a.style.width=(f*100).toFixed(1)+'%';}});
-        if(pb)pb.textContent='Pause';}else MOA.unmount();}
+    if(window.MOA){if(s.kind==='moa')mountMoa(vs.children[i],s.p);else{MOA.unmount();if(window.MOA2D)MOA2D.stop();}}
     clearTimeout(timerT);if(v&&s.p)timerT=setTimeout(function(){if(v.prods.indexOf(s.p.id)<0){v.prods.push(s.p.id);if(v.planned.indexOf(s.p.id)<0)v.planned.push(s.p.id);save();if(on)on.classList.add('dn');}},2500);}
   vs.onscroll=function(){clearTimeout(vs._t);vs._t=setTimeout(onIdx,80);};
-  vs.onclick=function(e){var b=e.target.closest('[data-s],[data-mplay],[data-mprev],[data-mnext],[data-goto]');if(!b||!window.MOA)return;var el=b.closest('.moa'),cur=$$('.moa-st li',el||vs).findIndex(function(li){return li.classList.contains('on');}),n=$$('.moa-st li',el||vs).length;
+  function mountMoa(el,p){var box=el.querySelector('.moa'),mode=box.getAttribute('data-mode');
+    if(mode==='2d'){MOA.unmount();MOA2D.start(el,p);return;}
+    if(window.MOA2D)MOA2D.stop();var stg=el.querySelector('.moa-stage'),lis=$$('.moa-st li',el),pb=el.querySelector('.moa-3d [data-mplay]');
+    MOA.mount(stg,p.id,{onStep:function(k){lis.forEach(function(li,j){li.classList.toggle('on',j===k);li.classList.toggle('dn',j<k);});},onProg:function(f){var a=el.querySelector('.moa-st li.on i');if(a)a.style.width=(f*100).toFixed(1)+'%';}});
+    if(pb)pb.textContent='Pause';}
+  vs.addEventListener('click',function(e){var t=e.target.closest('.moa-tabs [data-mode],.moa-tabs [data-share]');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
+    if(t.hasAttribute('data-share')){shareMoa(s.p,v);return;}
+    var box=sl.querySelector('.moa'),mode=t.getAttribute('data-mode');box.setAttribute('data-mode',mode);$$('.moa-tabs [data-mode]',box).forEach(function(x){x.classList.toggle('on',x===t);});
+    var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d');if(d2)d2.hidden=mode!=='2d';d3.hidden=mode!=='3d';mountMoa(sl,s.p);});
+  vs.onclick=function(e){var b=e.target.closest('[data-s],[data-mplay],[data-mprev],[data-mnext],[data-goto]');if(!b||!window.MOA)return;if(b.closest('.moa-2d'))return;var el=b.closest('.moa'),cur=$$('.moa-st li',el||vs).findIndex(function(li){return li.classList.contains('on');}),n=$$('.moa-st li',el||vs).length;
     if(b.hasAttribute('data-goto')){var j=+b.getAttribute('data-goto');for(var q=0;q<slides.length;q++)if(slides[q].p===list[j]){show(q);break;}return;}
     if(b.hasAttribute('data-s'))MOA.go(+b.getAttribute('data-s'));else if(b.hasAttribute('data-mprev'))MOA.go(Math.max(0,cur-1));else if(b.hasAttribute('data-mnext'))MOA.go(Math.min(n-1,cur+1));
     else{var pl=MOA.toggle();b.textContent=pl?'Pause':'Play';}};
@@ -276,14 +284,17 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
   $('#vclose').onclick=close;
   function key(e){if(e.key==='ArrowRight')$('#vwnext').click();else if(e.key==='ArrowLeft')$('#vwprev').click();else if(e.key==='Escape')close();}
   document.addEventListener('keydown',key);window.addEventListener('resize',onRs);function onRs(){if(penOn)sizePen();}
-  function close(){clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
+  function close(){clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();if(window.MOA2D)MOA2D.stop();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
   requestAnimationFrame(function(){show(first);setTimeout(onIdx,60);});}
-function moaSlide(p){var d=MOA.data(p.id);return '<div class="moa"><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Mode of action · drag the model to rotate</div><h2>'+esc(p.name)+'</h2><div class="moa-comp">'+esc(p.comp)+'</div>'+
-  '<ol class="moa-st">'+d.steps.map(function(t,i){return '<li data-s="'+i+'"><span>'+esc(t)+'</span><b><i></i></b></li>';}).join('')+'</ol>'+
-  '<div class="moa-lg">'+MOA.legend(p.id).map(function(l){return '<span><i style="background:'+l[0]+'"></i>'+esc(l[1])+'</span>';}).join('')+'</div>'+
+function moaSlide(p){var d=MOA.data(p.id),m=window.MOA2D&&MOA2D.data(p.id),rl=m?MOA2D.refList(p.id):null,has2=!!m;
+  var steps=m?m.steps.map(function(st,i){return '<li data-s="'+i+'"><span>'+esc(st[0])+' '+MOA2D.cites(p.id,i,rl)+'</span><b><i></i></b></li>';}).join(''):d.steps.map(function(t,i){return '<li data-s="'+i+'"><span>'+esc(t)+'</span><b><i></i></b></li>';}).join('');
+  return '<div class="moa" data-mode="'+(has2?'2d':'3d')+'"><div class="moa-tabs">'+(has2?'<button data-mode="2d" class="on">2D explainer</button>':'')+'<button data-mode="3d"'+(has2?'':' class="on"')+'>3D model</button><span class="sp"></span><button data-share="'+esc(p.id)+'" class="wa">Share on WhatsApp</button></div>'+
+  '<div class="moa-body">'+(has2?'<div class="moa-2d">'+MOA2D.html(p)+'</div>':'')+
+  '<div class="moa-3d"'+(has2?' hidden':'')+'><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Mode of action · drag the model to rotate</div><h2>'+esc(p.name)+'</h2><div class="moa-comp">'+esc(p.comp)+'</div>'+
+  '<ol class="moa-st">'+steps+'</ol>'+
   '<div class="moa-ctl"><button data-mprev aria-label="Previous step">‹ Step</button><button data-mplay>Pause</button><button data-mnext aria-label="Next step">Step ›</button></div>'+
-  '<div class="moa-uses"><div>Where it’s used</div>'+d.uses.map(function(u){return '<span>'+esc(u)+'</span>';}).join('')+'</div>'+
-  '<div class="moa-note">Simplified illustration of the mechanism. Refer to the full prescribing information.</div></div></div>';}
+  (m?'<details class="m2-ref"><summary>References ('+rl.list.length+')</summary>'+MOA2D.refsHtml(p.id)+'</details>':'')+
+  '<div class="moa-note">Simplified illustration. Check claims against the cited sources and your company’s approved material.</div></div></div></div></div>';}
 function coSlide(list,v){var me=S.me,dc=v?doc(v.doc):null,has=!!(me.coName||me.logo);
   return '<div class="co"><div class="co-band"></div><div class="co-in">'+(me.logo?'<img class="co-logo" src="'+me.logo+'" alt="Company logo">':'<div class="co-logo co-ph">'+esc((me.coName||'Your company').split(/\s+/).map(function(w){return w[0];}).join('').slice(0,3).toUpperCase())+'</div>')+
     '<h1>'+esc(me.coName||'Your company name')+'</h1>'+(me.coTag?'<p class="co-tag">'+esc(me.coTag)+'</p>':'')+
@@ -292,6 +303,54 @@ function coSlide(list,v){var me=S.me,dc=v?doc(v.doc):null,has=!!(me.coName||me.l
     '<div class="co-row"><div class="co-rep"><small>Presented by</small><b>'+esc(me.name||'Your name')+'</b><span>'+esc([me.hq,me.phone].filter(Boolean).join(' · '))+'</span></div>'+
     (dc?'<div class="co-rep"><small>For</small><b>'+esc(dc.name)+'</b><span>'+esc([dc.qual,dc.clinic].filter(Boolean).join(' · '))+'</span></div>':'')+'</div>'+
     (list.length?'<div class="co-ag"><small>Today’s discussion</small><div>'+list.map(function(p,j){return '<button data-goto="'+j+'">'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="">':'')+'<span>'+esc(p.name)+'</span></button>';}).join('')+'</div></div>':'')+'</div></div>';}
+
+/* ---------- WhatsApp sharing & study updates ---------- */
+function normPhone(x){var d=String(x||'').replace(/\D/g,'');var cc=(S.me.cc||'91').replace(/\D/g,'');if(d.length===10)d=cc+d;else if(d.length===11&&d[0]==='0')d=cc+d.slice(1);return d.length>=11?d:'';}
+function sig(){var me=S.me;return '\n\n— '+[me.name,me.coName,me.phone].filter(Boolean).join(' | ');}
+function updText(p,u){return '*'+p.name+' — '+u.title+'*'+(u.date?'\n'+niceDate(u.date):'')+'\n\n'+u.text+'\n\n*Reference:* '+u.src+(u.url?'\n'+u.url:'')+sig();}
+function shareMoa(p,v){if(!window.MOA2D||!MOA2D.has(p.id))return toast('No referenced summary for this product yet');shareDialog({text:MOA2D.shareText(p)+sig(),doc:v?v.doc:'',prod:p.id,kind:'MoA summary',title:'How '+p.name+' works'});}
+function shareDialog(o){var w=document.createElement('div');w.className='dlg';var docs=S.doctors.filter(function(d){return d.phone;}).sort(function(a,b){return a.name.localeCompare(b.name);});
+  w.innerHTML='<div style="width:min(560px,94vw);max-height:88vh;overflow-y:auto"><h2>Share on WhatsApp</h2><p class="sm mut" style="margin-top:0">Opens WhatsApp with the message ready for this number. You don’t need to save the number as a contact.</p>'+
+   '<label class="f">Doctor<select id="sh_doc"><option value="">— type a number below —</option>'+docs.map(function(d){return '<option value="'+d.id+'"'+(d.id===o.doc?' selected':'')+'>'+esc(d.name)+' · '+esc(d.phone)+'</option>';}).join('')+'</select></label>'+
+   '<label class="f" style="margin-top:10px">WhatsApp number<input id="sh_ph" type="tel" inputmode="tel" placeholder="10-digit mobile, e.g. 98765 43210"></label>'+
+   '<label class="f" style="margin-top:10px">Message<textarea id="sh_tx" style="min-height:220px;font-size:14px">'+esc(o.text)+'</textarea></label>'+
+   '<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-x>Cancel</button><a class="btn p" id="sh_go" target="_blank" rel="noopener">Open WhatsApp</a></div></div>';
+  document.body.appendChild(w);var sel=$('#sh_doc',w),ph=$('#sh_ph',w),tx=$('#sh_tx',w),go=$('#sh_go',w);
+  function fill(){var d=doc(sel.value);if(d)ph.value=d.phone;upd();}
+  function upd(){var n=normPhone(ph.value);go.href=n?'https://wa.me/'+n+'?text='+encodeURIComponent(tx.value):'#';go.classList.toggle('off',!n);}
+  sel.onchange=fill;ph.oninput=upd;tx.oninput=upd;fill();
+  go.onclick=function(e){var n=normPhone(ph.value);if(!n){e.preventDefault();toast('Enter a valid mobile number');return;}
+    S.shares.push({id:uid(),doc:sel.value||'',ph:n,prod:o.prod||'',kind:o.kind||'',title:o.title||'',t:Date.now()});save(true);setTimeout(function(){w.remove();toast('Opening WhatsApp…');},300);};
+  w.onclick=function(e){if(e.target===w||e.target.hasAttribute('data-x'))w.remove();};}
+function productInfo(id){var p=prod(id);if(!p)return;var m=window.MOA2D&&MOA2D.data(id),rl=m?MOA2D.refList(id):null,ups=S.updates.filter(function(u){return u.prod===id;}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
+  var body='<div class="sm mut">'+esc(p.comp)+'</div>'+
+   (m?'<div class="sec">How it works · referenced</div><ol style="margin:0;padding-left:20px">'+m.steps.map(function(st,i){return '<li style="margin-bottom:6px">'+esc(st[0])+' '+MOA2D.cites(id,i,rl)+'</li>';}).join('')+'</ol><div class="sec">References</div>'+MOA2D.refsHtml(id)+'<button class="btn s" id="pi_moa" style="margin-top:6px">Share mode of action on WhatsApp</button>':'<div class="empty" style="margin-top:12px">No referenced mode of action for this product yet.</div>')+
+   '<div class="row" style="margin:20px 0 8px"><h3 style="margin:0;flex:1">Study updates</h3><button class="btn p s" id="pi_add">+ Add update</button></div>'+
+   (ups.length?'<div class="list">'+ups.map(function(u){var n=S.shares.filter(function(x){return x.title===u.title&&x.prod===id;}).length;return '<div class="card" style="padding:12px 14px"><div class="row"><b style="flex:1">'+esc(u.title)+'</b><span class="sm mut">'+(u.date?niceDate(u.date):'')+'</span></div><p style="margin:6px 0">'+esc(u.text)+'</p><div class="sm mut">Reference: '+(u.url?'<a href="'+esc(u.url)+'" target="_blank" rel="noopener">'+esc(u.src)+'</a>':esc(u.src))+'</div>'+
+     '<div class="row" style="margin-top:8px"><button class="btn t s" data-ush="'+u.id+'">Share on WhatsApp</button><button class="btn s" data-ued="'+u.id+'">Edit</button><button class="btn s d" data-udel="'+u.id+'">Delete</button><span class="sp"></span><span class="sm mut">'+(n?'Shared '+n+'×':'')+'</span></div></div>';}).join('')+'</div>':'<div class="empty">Add new study findings for '+esc(p.name)+' with their reference, then share them with doctors on WhatsApp.</div>');
+  openPanel(esc(p.name),body,{mount:function(b){
+    if($('#pi_moa'))$('#pi_moa').onclick=function(){shareMoa(p,null);};$('#pi_add').onclick=function(){updatePanel(id,null);};
+    b.onclick=function(e){var t=e.target.closest('[data-ush],[data-ued],[data-udel]');if(!t)return;var u;
+      if((u=t.getAttribute('data-ush'))){var x=S.updates.filter(function(q){return q.id===u;})[0];shareDialog({text:updText(p,x),prod:id,kind:'Study update',title:x.title});}
+      else if((u=t.getAttribute('data-ued')))updatePanel(id,u);
+      else if((u=t.getAttribute('data-udel')))ask('Delete this study update?','Delete',function(){S.updates=S.updates.filter(function(q){return q.id!==u;});save(true);productInfo(id);},true);};}});}
+function updatePanel(pid,uid0){var p=prod(pid),u=uid0?S.updates.filter(function(q){return q.id===uid0;})[0]:{id:uid(),prod:pid,date:today(),title:'',text:'',src:'',url:''},isNew=!uid0;
+  openPanel((isNew?'New study update · ':'Edit update · ')+esc(p.name),'<label class="f">Headline<input id="u_t" value="'+esc(u.title)+'" placeholder="e.g. New meta-analysis on renal protection"></label>'+
+   '<label class="f" style="margin-top:10px">Date<input type="date" id="u_d" value="'+esc(u.date)+'"></label>'+
+   '<label class="f" style="margin-top:10px">Key finding (in your words)<textarea id="u_x" style="min-height:110px">'+esc(u.text)+'</textarea></label>'+
+   '<label class="f" style="margin-top:10px">Reference (authors, journal, year) <b style="color:var(--red)">required</b><input id="u_s" value="'+esc(u.src)+'" placeholder="e.g. Mehta KK et al. J Assoc Physicians India 2024"></label>'+
+   '<label class="f" style="margin-top:10px">Link (PubMed / DOI)<input id="u_u" type="url" value="'+esc(u.url)+'" placeholder="https://pubmed.ncbi.nlm.nih.gov/…"></label>'+
+   '<p class="sm mut">Only share findings you can verify in the source, and follow your company’s rules for promotional material.</p>'+
+   '<div class="row"><button class="btn p" id="u_save">Save</button></div>',{mount:function(){
+     $('#u_save').onclick=function(){u.title=$('#u_t').value.trim();u.date=$('#u_d').value;u.text=$('#u_x').value.trim();u.src=$('#u_s').value.trim();u.url=$('#u_u').value.trim();
+       if(!u.title||!u.text)return toast('Add a headline and the finding');if(!u.src&&!u.url)return toast('A reference is required');if(u.url&&!/^https?:\/\//.test(u.url))return toast('Link must start with https://');
+       if(isNew)S.updates.push(u);save(true);productInfo(pid);};}});}
+function callShare(v){var dc=doc(v.doc)||{},list=v.planned.slice();v.prods.forEach(function(x){if(list.indexOf(x)<0)list.push(x);});
+  var items=[];list.forEach(function(id){var p=prod(id);if(!p)return;if(window.MOA2D&&MOA2D.has(id))items.push({p:p,k:'m',t:'How '+p.name+' works (with references)'});S.updates.filter(function(u){return u.prod===id;}).forEach(function(u){items.push({p:p,k:'u',u:u,t:p.name+' — '+u.title});});});
+  var w=document.createElement('div');w.className='dlg';w.innerHTML='<div style="width:min(520px,94vw);max-height:80vh;overflow-y:auto"><h2>Share with '+esc(dc.name||'doctor')+'</h2>'+(dc.phone?'':'<p class="sm" style="color:var(--amber)">No phone saved for this doctor; you can type it in the next step.</p>')+
+    '<div class="list">'+(items.length?items.map(function(x,i){return '<button class="item" data-i="'+i+'" style="text-align:left;width:100%"><div style="flex:1"><div class="nm">'+esc(x.t)+'</div><div class="meta">'+(x.k==='m'?'Mode of action summary':'Study update · '+esc(x.u.src))+'</div></div></button>';}).join(''):'<div class="empty">No referenced content for this call’s products yet.</div>')+'</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-x>Close</button></div></div>';
+  document.body.appendChild(w);w.onclick=function(e){if(e.target===w||e.target.hasAttribute('data-x')){w.remove();return;}var b=e.target.closest('[data-i]');if(!b)return;var x=items[+b.getAttribute('data-i')];w.remove();
+    if(x.k==='m')shareDialog({text:MOA2D.shareText(x.p)+sig(),doc:v.doc,prod:x.p.id,kind:'MoA summary',title:'How '+x.p.name+' works'});else shareDialog({text:updText(x.p,x.u),doc:v.doc,prod:x.p.id,kind:'Study update',title:x.u.title});};}
 
 /* ---------- pickers ---------- */
 function pickDoctor(cb,exclude,cancel){var q='',picked=false;exclude=exclude||[];
@@ -433,6 +492,7 @@ function doctorPanel(id){var d=id?doc(id):{id:uid(),name:'',qual:'',spec:'GP',cl
     '<div class="sec">Products to detail · in order</div><div class="list" id="dprods">'+prodRows()+'</div><div class="row" style="margin-top:8px"><button class="btn s" id="padd">+ Add product</button><button class="btn s" id="psug">Use suggestions for specialty</button></div>'+
     '<div class="sec">Location</div><div class="row"><span class="sm" id="locs">'+(tmp.lat?tmp.lat.toFixed(5)+', '+tmp.lng.toFixed(5):'Not set. Tap the map, use your current location, or it is saved at your first call.')+'</span><span class="sp"></span><button class="btn s" id="lme">Use my location</button>'+(tmp.lat?'<a class="btn s" href="'+navUrl(tmp)+'" target="_blank" rel="noopener">Apple Maps</a><a class="btn s" href="'+gUrl(tmp)+'" target="_blank" rel="noopener">Google Maps</a>':'')+'</div><div class="mini-map" id="dmap"></div>'+
     (isNew?'':'<div class="sec">Call history · '+st.n+' calls · avg '+dur(st.avg)+' · total '+dur(st.tot)+'</div>'+(hist.length?'<div class="scroll"><table><thead><tr><th>Date</th><th>In–out</th><th class="r">Time</th><th>Detailed</th><th>Response</th></tr></thead><tbody>'+hist.map(function(v){return '<tr data-v="'+v.id+'" style="cursor:pointer"><td>'+niceDate(v.date)+'</td><td>'+tm(v.tin)+'–'+tm(v.tout)+'</td><td class="r">'+dur(v.tout-v.tin)+'</td><td>'+esc(v.prods.map(function(p){return (prod(p)||{}).name;}).join(', '))+'</td><td>'+esc(v.fb||'')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">No calls yet.</div>'))+
+    (function(){var sh=S.shares.filter(function(x){return x.doc===d.id;}).sort(function(a,b){return b.t-a.t;});return isNew||!sh.length?'':'<div class="sec">Shared on WhatsApp · '+sh.length+'</div><div class="list">'+sh.map(function(x){return '<div class="item" style="cursor:default;padding:8px 12px"><div style="flex:1"><div class="nm" style="font-size:14.5px">'+esc(x.title||x.kind)+'</div><div class="meta">'+esc((prod(x.prod)||{}).name||'')+' · '+esc(x.kind)+'</div></div><span class="sm mut">'+niceDate(dstr(new Date(x.t)))+'</span></div>';}).join('')+'</div>';})()+
     '<div class="row" style="margin-top:18px"><button class="btn p" id="dsave">Save</button>'+(isNew?'':'<button class="btn t" id="dcall">Start call now</button><button class="btn d" id="ddel">Delete</button>')+'</div>';
   function setLoc(lat,lng){tmp.lat=lat;tmp.lng=lng;$('#locs').textContent=lat.toFixed(5)+', '+lng.toFixed(5);if(mm){if(mk)mk.setLatLng([lat,lng]);else mk=L.marker([lat,lng],{icon:pin(((patch($('#f_patch').value)||{}).color)||'#a3164a','')}).addTo(mm);}}
   function readSched(){sc.from=$('#s_from').value;sc.to=$('#s_to').value;sc.mode=$('#s_mode').value;sc.start=$('#s_start').value;return sc;}
@@ -491,12 +551,12 @@ function vProducts(m){var cnt={};S.visits.forEach(function(v){v.prods.forEach(fu
   var h='<div class="top"><div><div class="mut sm">'+prods().length+' products · VA-2</div><h1>Products</h1></div><span class="sp"></span><button class="btn s" id="pall">Show full VA</button><button class="btn p" id="pnew">+ Add product</button></div>'+
     '<div class="row" style="margin-bottom:12px"><input id="pq" placeholder="Search brand, molecule or use" value="'+esc(pq)+'" style="flex:2;min-width:200px"><select id="pf" style="flex:1;min-width:160px"><option value="">For all specialties</option>'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===pf?' selected':'')+'>For '+s[1]+'</option>';}).join('')+'</select></div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">'+a.map(function(p){return '<div class="card" data-p="'+p.id+'" style="padding:0;overflow:hidden;cursor:pointer">'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="'+esc(p.name)+'" loading="lazy" style="width:100%;aspect-ratio:1.54;object-fit:cover;display:block;border-bottom:1px solid var(--line)">':'<div style="aspect-ratio:1.54;background:var(--bg2);display:grid;place-items:center;font-weight:800;font-size:22px;color:var(--wine2)">'+esc(p.name)+'</div>')+
-      '<div style="padding:10px 12px"><b>'+esc(p.name)+'</b><div class="sm mut" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(p.comp)+'</div><div class="row" style="margin-top:6px;gap:5px"><span class="chip">'+esc(p.use||'')+'</span>'+(cnt[p.id]?'<span class="chip" style="color:var(--teal)">detailed '+cnt[p.id]+'×</span>':'')+(p.custom?'<button class="btn s" data-pe="'+p.id+'">Edit</button>':'')+'</div></div></div>';}).join('')+'</div>';
+      '<div style="padding:10px 12px"><b>'+esc(p.name)+'</b><div class="sm mut" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(p.comp)+'</div><div class="row" style="margin-top:6px;gap:5px"><span class="chip">'+esc(p.use||'')+'</span>'+(cnt[p.id]?'<span class="chip" style="color:var(--teal)">detailed '+cnt[p.id]+'×</span>':'')+'<button class="btn s" data-pi="'+p.id+'">Info & updates</button>'+(p.custom?'<button class="btn s" data-pe="'+p.id+'">Edit</button>':'')+(S.updates.some(function(u){return u.prod===p.id;})?'<span class="chip" style="color:var(--teal)">'+S.updates.filter(function(u){return u.prod===p.id;}).length+' updates</span>':'')+'</div></div></div>';}).join('')+'</div>';
   m.innerHTML=h;
   $('#pq').oninput=function(){pq=this.value.toLowerCase();var p=this.selectionStart;render();var i=$('#pq');i.focus();try{i.setSelectionRange(p,p);}catch(e){}};
   $('#pf').onchange=function(){pf=this.value;render();};$('#pnew').onclick=function(){productPanel(null);};
   $('#pall').onclick=function(){var all=[];for(var i=1;i<=61;i++)all.push({id:'va'+i,name:'Page '+i,comp:'',pages:[i]});viewer(all,0,null);};
-  m.onclick=function(e){var t=e.target.closest('[data-pe]');if(t){e.stopPropagation();return productPanel(t.getAttribute('data-pe'));}t=e.target.closest('[data-p]');if(t)viewer([prod(t.getAttribute('data-p'))],0,null);};}
+  m.onclick=function(e){var t=e.target.closest('[data-pi]');if(t){e.stopPropagation();return productInfo(t.getAttribute('data-pi'));}t=e.target.closest('[data-pe]');if(t){e.stopPropagation();return productPanel(t.getAttribute('data-pe'));}t=e.target.closest('[data-p]');if(t)viewer([prod(t.getAttribute('data-p'))],0,null);};}
 function productPanel(id){var p=id?prod(id):{id:'c'+uid(),name:'',comp:'',use:'',pages:[],tags:[],custom:true,img:''},isNew=!id,img=p.img;
   openPanel(isNew?'New product':esc(p.name),'<label class="f">Brand name<input id="x_name" value="'+esc(p.name)+'"></label><label class="f" style="margin-top:10px">Composition<input id="x_comp" value="'+esc(p.comp)+'"></label><label class="f" style="margin-top:10px">Indication / use<input id="x_use" value="'+esc(p.use)+'"></label>'+
     '<div class="sec">Suggest for specialties</div><div class="row" id="xtags" style="gap:6px">'+SPECS.map(function(s){var on=p.tags.indexOf(s[0])>=0;return '<button class="btn s'+(on?' t':'')+'" data-tg="'+s[0]+'">'+s[1]+'</button>';}).join('')+'</div>'+
@@ -588,7 +648,8 @@ function vSettings(m){var size=0;try{size=(localStorage.getItem(KEY)||'').length
    '<div style="display:flex;flex-direction:column;gap:8px"><label class="btn s" style="position:relative;overflow:hidden">Choose logo image<input type="file" id="s_logof" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>'+(S.me.logo?'<button class="btn s d" id="s_logox">Remove logo</button>':'')+'</div></div>'+
    '<div class="grid2" style="margin-top:12px"><label class="f">Company name<input id="s_co" value="'+esc(S.me.coName||'')+'"></label><label class="f">Tagline<input id="s_tag" value="'+esc(S.me.coTag||'')+'"></label>'+
    '<label class="f">Division<input id="s_div" value="'+esc(S.me.coDiv||'')+'"></label><label class="f">Website<input id="s_web" value="'+esc(S.me.coWeb||'')+'"></label>'+
-   '<label class="f">Address / city<input id="s_addr" value="'+esc(S.me.coAddr||'')+'"></label><label class="f">Your phone<input id="s_ph" type="tel" value="'+esc(S.me.phone||'')+'"></label></div>'+
+   '<label class="f">Address / city<input id="s_addr" value="'+esc(S.me.coAddr||'')+'"></label><label class="f">Your phone<input id="s_ph" type="tel" value="'+esc(S.me.phone||'')+'"></label>'+
+   '<label class="f">WhatsApp country code<input id="s_cc" inputmode="numeric" value="'+esc(S.me.cc||'91')+'"></label></div>'+
    '<label class="row" style="margin-top:14px;cursor:pointer"><input type="checkbox" id="s_moa" style="width:24px;min-height:24px"'+(S.me.moaOff?'':' checked')+'> Show the 3D mode-of-action slide after each product’s first VA page</label>'+
    '<div class="row" style="margin-top:12px"><button class="btn p" id="scos">Save</button><button class="btn" id="scop">Preview company slide</button></div></div>'+
    '<h2 style="margin-top:24px">Backup</h2><div class="card" style="max-width:720px"><p class="sm" style="margin-top:0">Everything stays on this iPad only. Download a backup every week and keep it in Files. You can restore it here, or move it to a new device.</p>'+
@@ -597,7 +658,7 @@ function vSettings(m){var size=0;try{size=(localStorage.getItem(KEY)||'').length
    '<div class="row"><button class="btn s" id="sold">Delete routes older than 60 days</button><button class="btn s d" id="sreset">Erase all data</button>'+(S.doctors.length?'':'<button class="btn s" id="sdemo">Load sample data</button>')+'</div></div>'+
    '<h2 style="margin-top:24px">Install on iPad</h2><div class="card" style="max-width:720px"><ol class="sm" style="margin:0;padding-left:20px"><li>Open this app’s link in Safari.</li><li>Tap Share › <b>Add to Home Screen</b>. Open it from the home-screen icon from then on: it works offline and keeps its own data.</li><li>Allow Location when asked. For route tracking keep the app open during field work; iPadOS pauses location when the screen locks or you switch apps.</li><li>A Wi-Fi-only iPad finds location from nearby Wi-Fi, so routes are rough. A Cellular iPad has GPS and gives accurate routes.</li></ol></div>';
   $('#ssave').onclick=function(){S.me.name=$('#s_name').value.trim();S.me.hq=$('#s_hq').value.trim();S.me.awake=$('#s_aw').checked;save(true);wake();toast('Saved');};
-  function coSave(){S.me.coName=$('#s_co').value.trim();S.me.coTag=$('#s_tag').value.trim();S.me.coDiv=$('#s_div').value.trim();S.me.coWeb=$('#s_web').value.trim();S.me.coAddr=$('#s_addr').value.trim();S.me.phone=$('#s_ph').value.trim();S.me.moaOff=!$('#s_moa').checked;save(true);}
+  function coSave(){S.me.coName=$('#s_co').value.trim();S.me.coTag=$('#s_tag').value.trim();S.me.coDiv=$('#s_div').value.trim();S.me.coWeb=$('#s_web').value.trim();S.me.coAddr=$('#s_addr').value.trim();S.me.phone=$('#s_ph').value.trim();S.me.cc=($('#s_cc').value||'91').replace(/\D/g,'')||'91';S.me.moaOff=!$('#s_moa').checked;save(true);}
   $('#scos').onclick=function(){coSave();toast('Company slide saved');};
   $('#scop').onclick=function(){coSave();var demo=prods().slice(0,3);viewer(demo,0,null,{co:true});};
   if($('#s_logox'))$('#s_logox').onclick=function(){S.me.logo='';save(true);render();};
