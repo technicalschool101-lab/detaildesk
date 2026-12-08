@@ -7,31 +7,15 @@ function refList(id){var m=M[id];if(!m)return {list:[],num:{}};var list=[],num={
 function cites(id,i,rl){var m=M[id];if(!m)return '';return m.steps[i][1].map(function(k){return k==='PENDING'?'<span class="cite pend">Reference pending</span>':(rl.num[k]?'<a class="cite" href="'+esc(R[k][2])+'" target="_blank" rel="noopener">'+rl.num[k]+'</a>':'');}).join('');}
 function refsHtml(id){var rl=refList(id);if(!rl.list.length)return '<p class="r2-none">No verified references yet.</p>';
   return '<ol class="r2-refs">'+rl.list.map(function(k){var r=R[k];return '<li><a href="'+esc(r[2])+'" target="_blank" rel="noopener">'+esc(r[0])+'</a><span>'+esc(r[1])+'</span></li>';}).join('')+'</ol>';}
-/* ---- body map ---- */
-var ORG={
- brain:'<ellipse cx="110" cy="33" rx="17" ry="12"/>',ear:'<circle cx="83" cy="42" r="5"/><circle cx="137" cy="42" r="5"/>',nose:'<ellipse cx="110" cy="48" rx="4" ry="6"/>',
- lungs:'<path d="M95 96c-12 4-18 22-17 44 1 10 8 14 16 10 6-3 7-14 7-30 0-14-1-26-6-24z"/><path d="M125 96c12 4 18 22 17 44-1 10-8 14-16 10-6-3-7-14-7-30 0-14 1-26 6-24z"/>',
- heart:'<path d="M112 122c-3-6-14-5-14 4 0 9 12 15 16 20 4-5 15-11 15-20 0-9-11-10-14-4z" transform="translate(0,2)"/>',
- liver:'<path d="M74 160c10-8 40-10 50-4 3 2 1 8-4 11-12 7-32 12-42 9-8-3-9-12-4-16z"/>',stomach:'<path d="M126 158c10-4 22 2 20 14-2 12-16 14-24 9-5-3-3-8 1-10 4-2 4-8 3-13z"/>',
- pancreas:'<rect x="100" y="181" width="36" height="7" rx="3.5"/>',
- gut:'<rect x="86" y="194" width="48" height="36" rx="12"/><path d="M92 204h36M92 212h36M92 220h36" fill="none" stroke-width="1.2"/>',
- kidney:'<ellipse cx="84" cy="188" rx="6" ry="10"/><ellipse cx="136" cy="188" rx="6" ry="10"/>',
- bladder:'<ellipse cx="110" cy="248" rx="10" ry="7"/>',uterus:'<path d="M101 228c0-8 18-8 18 0 0 7-5 11-9 13-4-2-9-6-9-13z"/>',ovary:'<circle cx="94" cy="229" r="4"/><circle cx="126" cy="229" r="4"/>',
- testis:'<ellipse cx="104" cy="270" rx="5" ry="6"/><ellipse cx="116" cy="270" rx="5" ry="6"/>',
- spine:'<rect x="107" y="70" width="6" height="168" rx="3"/>',
- bone:'<rect x="80" y="262" width="8" height="70" rx="4"/><rect x="132" y="262" width="8" height="70" rx="4"/><rect x="80" y="342" width="7" height="62" rx="3.5"/><rect x="133" y="342" width="7" height="62" rx="3.5"/><rect x="47" y="96" width="7" height="58" rx="3.5" transform="rotate(14 50 125)"/><rect x="166" y="96" width="7" height="58" rx="3.5" transform="rotate(-14 170 125)"/>',
- joint:'<circle cx="84" cy="337" r="7"/><circle cx="136" cy="337" r="7"/>',
- muscle:'<ellipse cx="85" cy="292" rx="12" ry="26"/><ellipse cx="135" cy="292" rx="12" ry="26"/>',
- nerve:'<path d="M110 70v170M104 240l-20 170M116 240l20 170M100 92l-48 110M120 92l48 110" fill="none" stroke-width="2.2"/>',
- vessel:'<path d="M112 140v100M112 240l-22 160M112 240l22 160M106 100l-44 100M118 100l44 100" fill="none" stroke-width="2.6"/>',
- blood:'<path d="M112 140v100M112 240l-22 160M112 240l22 160M106 100l-44 100M118 100l44 100" fill="none" stroke-width="2.6"/>',
- skin:'<path d="M110 14c16 0 27 12 27 28 0 10-5 18-11 23v10c18 2 36 8 40 16l14 62c2 8-8 10-11 3l-13-48-4 78c3 20 4 50 3 64l-4 90c0 8-12 8-13 0l-9-118h-6l-9 118c-1 8-13 8-13 0l-4-90c-1-14 0-44 3-64l-4-78-13 48c-3 7-13 5-11-3l14-62c4-8 22-14 40-16V65c-6-5-11-13-11-23 0-16 11-28 27-28z" fill="none" stroke-width="2.4"/>'};
-var ORGNAME={brain:'Brain',ear:'Inner ear',nose:'Nose',lungs:'Lungs & airways',heart:'Heart',liver:'Liver',stomach:'Stomach',pancreas:'Pancreas',gut:'Intestine',kidney:'Kidneys',bladder:'Bladder',uterus:'Uterus',ovary:'Ovaries',testis:'Testes',spine:'Spinal cord',bone:'Bones',joint:'Joints',muscle:'Muscle',nerve:'Nerves',vessel:'Blood vessels',blood:'Blood',skin:'Skin'};
-function bodySVG(orgs){var on={};(orgs||[]).forEach(function(o){on[o]=1;});
-  var order=['skin','vessel','blood','nerve','spine','bone','muscle','joint','lungs','heart','liver','stomach','pancreas','kidney','gut','bladder','uterus','ovary','testis','brain','ear','nose'];
-  return '<svg class="body2d" viewBox="0 0 220 420" role="img" aria-label="Body map highlighting '+esc((orgs||[]).map(function(o){return ORGNAME[o]||o;}).join(', '))+'">'+
-   '<path class="sil" d="M110 14c16 0 27 12 27 28 0 10-5 18-11 23v10c18 2 36 8 40 16l14 62c2 8-8 10-11 3l-13-48-4 78c3 20 4 50 3 64l-4 90c0 8-12 8-13 0l-9-118h-6l-9 118c-1 8-13 8-13 0l-4-90c-1-14 0-44 3-64l-4-78-13 48c-3 7-13 5-11-3l14-62c4-8 22-14 40-16V65c-6-5-11-13-11-23 0-16 11-28 27-28z"/>'+
-   order.map(function(k){if(k==='skin'&&!on.skin)return '';if((k==='vessel'||k==='blood')&&!on[k])return '';if(k==='nerve'&&!on.nerve)return '';return '<g class="org'+(on[k]?' on':'')+(k==='nerve'||k==='vessel'||k==='blood'||k==='skin'?' line':'')+'">'+ORG[k]+'</g>';}).join('')+'</svg>';}
+/* ---- realistic body (BodyParts3D / HuBMAP renders) ---- */
+var LAY={m:['bladder','bone','brain','ear','gut','heart','joint','kidney','liver','lungs','muscle','nerve','nose','pancreas','skin','spine','stomach','testis','vessel'],f:['bladder','bone','brain','gut','heart','kidney','liver','lungs','ovary','skin','uterus','vessel']};
+var ORGNAME={brain:'Brain',ear:'Ear',nose:'Nose',lungs:'Lungs & airways',heart:'Heart',liver:'Liver',stomach:'Stomach',pancreas:'Pancreas',gut:'Intestine',kidney:'Kidneys',bladder:'Bladder',uterus:'Uterus',ovary:'Ovaries',testis:'Testes',spine:'Spine',bone:'Bones',joint:'Knee joints',muscle:'Muscles',nerve:'Nerves',vessel:'Blood vessels',blood:'Blood',skin:'Skin'};
+var CREDIT={m:'Anatomy: BodyParts3D © DBCLS, CC BY 4.0 (rendered & adapted)',f:'Anatomy: HuBMAP 3D Reference Organ Set for Female v1.5, CC BY 4.0 (rendered & adapted)'};
+function bodySVG(orgs){orgs=orgs||[];var set=orgs.some(function(o){return o==='uterus'||o==='ovary';})?'f':'m',ks=[];
+  orgs.forEach(function(o){var k=o==='blood'?'vessel':o;if(LAY[set].indexOf(k)>=0&&ks.indexOf(k)<0)ks.push(k);});
+  return '<div class="bodyr" role="img" aria-label="Anatomy highlighting '+esc(orgs.map(function(o){return ORGNAME[o]||o;}).join(', '))+'"><img class="b" src="anat/base_'+set+'.webp" alt="" decoding="async">'+
+    ks.map(function(k,i){return '<img class="h" style="animation-delay:'+(i*.35)+'s" src="anat/hl_'+set+'_'+k+'.webp" alt="" decoding="async">';}).join('')+'</div>'+
+    '<div class="m2-orgs">'+ks.map(function(k){return '<span>'+esc(ORGNAME[k]||k)+'</span>';}).join('')+'</div><div class="anat-credit">'+CREDIT[set]+'</div>';}
 /* ---- mechanism strip ---- */
 function mech(p){var d=window.MOA&&MOA.data?MOA.data(p.id):null,o=d?d.o:{},t=d?d.type:'';var A='',Tg='',E='',act='block';
   if(t==='receptor'){A=o.lig;Tg=o.rec;E='Signal & response';}

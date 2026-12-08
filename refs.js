@@ -285,3 +285,10 @@ window.MOAREF={
   ['Meta-analysis: more favourable renal effects than L-type CCBs.',['cilnirenal']]])
 };
 })();
+/* Open-access full texts (PubMed Central) and public-domain FDA labels (DailyMed) */
+window.OA={mecbl:'PMC11450300',cilnirenal:'PMC9461693',keto:'PMC4936289',keto2:'PMC13666584',lycopene2:'PMC7227929'};
+window.FDA={'rejudeep-nt':['pregabalin','nortriptyline'],'celiclave-625':['amoxicillin and clavulanate potassium'],'deepoxime':['cefuroxime axetil'],'deepfix-200':['cefixime'],'deepfix-ds':['cefixime'],'podkam':['cefpodoxime proxetil'],
+ 'nitrodeep':['nitrofurantoin'],'acidlow-dsr':['rabeprazole'],'deepacid-o':['sucralfate'],'stoolday':['lactulose'],'ursodeep':['ursodiol'],'impraliv-sp':['diclofenac potassium','acetaminophen'],'dhpl-650':['acetaminophen'],'dhpl-1000':['acetaminophen'],
+ 'caremon-lc':['levocetirizine','montelukast'],'caremon-xt':['terbutaline','guaifenesin'],'pulmodeep':['acetylcysteine'],'caremon-cp':['phenylephrine','diphenhydramine'],'fondastop-c':['ofloxacin','itraconazole','clobetasol propionate'],
+ 'dobudeep-sr':['progesterone'],'dhpl-let':['letrozole'],'dhpl-e2':['estradiol valerate'],'gliplite':['glimepiride','metformin'],'metvilda':['metformin'],'vogdeep-r':['repaglinide'],'dg-turn-m':['dapagliflozin and metformin'],
+ 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol']};

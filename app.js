@@ -305,6 +305,21 @@ function coSlide(list,v){var me=S.me,dc=v?doc(v.doc):null,has=!!(me.coName||me.l
     (list.length?'<div class="co-ag"><small>Today’s discussion</small><div>'+list.map(function(p,j){return '<button data-goto="'+j+'">'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="">':'')+'<span>'+esc(p.name)+'</span></button>';}).join('')+'</div></div>':'')+'</div></div>';}
 
 /* ---------- WhatsApp sharing & study updates ---------- */
+var IDB=null;function idb(cb){if(IDB)return cb(IDB);try{var r=indexedDB.open('detaildesk-files',1);r.onupgradeneeded=function(){r.result.createObjectStore('pdf');};r.onsuccess=function(){IDB=r.result;cb(IDB);};r.onerror=function(){cb(null);};}catch(e){cb(null);}}
+function pdfPut(id,blob,cb){idb(function(db){if(!db)return cb&&cb(false);var t=db.transaction('pdf','readwrite');t.objectStore('pdf').put(blob,id);t.oncomplete=function(){cb&&cb(true);};t.onerror=function(){cb&&cb(false);};});}
+function pdfGet(id,cb){idb(function(db){if(!db)return cb(null);var q=db.transaction('pdf').objectStore('pdf').get(id);q.onsuccess=function(){cb(q.result||null);};q.onerror=function(){cb(null);};});}
+function pdfDel(id){idb(function(db){if(db)db.transaction('pdf','readwrite').objectStore('pdf').delete(id);});}
+function library(id){var out=[],R=window.REFS||{},m=window.MOA2D&&MOA2D.data(id);if(m){MOA2D.refList(id).list.forEach(function(k){var r=R[k];if(!r)return;
+    if(window.OA&&OA[k])out.push({kind:'Open-access full text (free PDF)',title:r[0],src:r[1],url:'https://pmc.ncbi.nlm.nih.gov/articles/'+OA[k]+'/'});
+    else if(/StatPearls|Bookshelf/.test(r[1]))out.push({kind:'StatPearls chapter (free, NCBI)',title:r[0],src:r[1],url:r[2]});
+    else out.push({kind:'PubMed abstract',title:r[0],src:r[1],url:r[2]});});}
+  ((window.FDA||{})[id]||[]).forEach(function(g){out.push({kind:'FDA prescribing information · public domain (PDF on label page)',title:g.replace(/\b\w/g,function(c){return c.toUpperCase();})+' — US FDA label',src:'DailyMed, U.S. National Library of Medicine',url:'https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query='+encodeURIComponent(g)});});
+  return out;}
+function libText(p,d){return '*'+p.name+'* — '+d.title+'\n'+d.kind+'\n'+d.src+'\n'+d.url+sig();}
+function sharePdf(u,p){pdfGet(u.id,function(b){if(!b)return toast('PDF not found on this iPad');var f;try{f=new File([b],(u.title||'study').replace(/[^\w\- ]+/g,'').slice(0,60)+'.pdf',{type:'application/pdf'});}catch(e){return toast('This iPad cannot share files from here');}
+  var data={files:[f],title:p.name+' — '+u.title,text:p.name+' — '+u.title+'\nReference: '+u.src+(u.url?'\n'+u.url:'')};
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share(data).then(function(){S.shares.push({id:uid(),doc:'',ph:'',prod:p.id,kind:'Study PDF',title:u.title,t:Date.now()});save(true);}).catch(function(){});
+  else toast('File sharing is not supported here. Use "Share on WhatsApp" to send the link.');});}
 function normPhone(x){var d=String(x||'').replace(/\D/g,'');var cc=(S.me.cc||'91').replace(/\D/g,'');if(d.length===10)d=cc+d;else if(d.length===11&&d[0]==='0')d=cc+d.slice(1);return d.length>=11?d:'';}
 function sig(){var me=S.me;return '\n\n— '+[me.name,me.coName,me.phone].filter(Boolean).join(' | ');}
 function updText(p,u){return '*'+p.name+' — '+u.title+'*'+(u.date?'\n'+niceDate(u.date):'')+'\n\n'+u.text+'\n\n*Reference:* '+u.src+(u.url?'\n'+u.url:'')+sig();}
@@ -325,25 +340,30 @@ function shareDialog(o){var w=document.createElement('div');w.className='dlg';va
 function productInfo(id){var p=prod(id);if(!p)return;var m=window.MOA2D&&MOA2D.data(id),rl=m?MOA2D.refList(id):null,ups=S.updates.filter(function(u){return u.prod===id;}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'');});
   var body='<div class="sm mut">'+esc(p.comp)+'</div>'+
    (m?'<div class="sec">How it works · referenced</div><ol style="margin:0;padding-left:20px">'+m.steps.map(function(st,i){return '<li style="margin-bottom:6px">'+esc(st[0])+' '+MOA2D.cites(id,i,rl)+'</li>';}).join('')+'</ol><div class="sec">References</div>'+MOA2D.refsHtml(id)+'<button class="btn s" id="pi_moa" style="margin-top:6px">Share mode of action on WhatsApp</button>':'<div class="empty" style="margin-top:12px">No referenced mode of action for this product yet.</div>')+
+   (function(){var L=library(id);return L.length?'<div class="sec">Free studies & labels to share</div><div class="list">'+L.map(function(d,i){return '<div class="item" style="cursor:default;padding:9px 12px"><div style="flex:1"><div class="nm" style="font-size:14.5px"><a href="'+esc(d.url)+'" target="_blank" rel="noopener">'+esc(d.title)+'</a></div><div class="meta">'+esc(d.kind)+'</div></div><button class="btn t s" data-lib="'+i+'">WhatsApp</button></div>';}).join('')+'</div>':'';})()+
    '<div class="row" style="margin:20px 0 8px"><h3 style="margin:0;flex:1">Study updates</h3><button class="btn p s" id="pi_add">+ Add update</button></div>'+
    (ups.length?'<div class="list">'+ups.map(function(u){var n=S.shares.filter(function(x){return x.title===u.title&&x.prod===id;}).length;return '<div class="card" style="padding:12px 14px"><div class="row"><b style="flex:1">'+esc(u.title)+'</b><span class="sm mut">'+(u.date?niceDate(u.date):'')+'</span></div><p style="margin:6px 0">'+esc(u.text)+'</p><div class="sm mut">Reference: '+(u.url?'<a href="'+esc(u.url)+'" target="_blank" rel="noopener">'+esc(u.src)+'</a>':esc(u.src))+'</div>'+
-     '<div class="row" style="margin-top:8px"><button class="btn t s" data-ush="'+u.id+'">Share on WhatsApp</button><button class="btn s" data-ued="'+u.id+'">Edit</button><button class="btn s d" data-udel="'+u.id+'">Delete</button><span class="sp"></span><span class="sm mut">'+(n?'Shared '+n+'×':'')+'</span></div></div>';}).join('')+'</div>':'<div class="empty">Add new study findings for '+esc(p.name)+' with their reference, then share them with doctors on WhatsApp.</div>');
+     '<div class="row" style="margin-top:8px"><button class="btn t s" data-ush="'+u.id+'">Share on WhatsApp</button>'+(u.pdf?'<button class="btn s" data-upf="'+u.id+'">Send PDF file</button>':'')+'<button class="btn s" data-ued="'+u.id+'">Edit</button><button class="btn s d" data-udel="'+u.id+'">Delete</button><span class="sp"></span><span class="sm mut">'+(n?'Shared '+n+'×':'')+'</span></div></div>';}).join('')+'</div>':'<div class="empty">Add new study findings for '+esc(p.name)+' with their reference, then share them with doctors on WhatsApp.</div>');
   openPanel(esc(p.name),body,{mount:function(b){
     if($('#pi_moa'))$('#pi_moa').onclick=function(){shareMoa(p,null);};$('#pi_add').onclick=function(){updatePanel(id,null);};
-    b.onclick=function(e){var t=e.target.closest('[data-ush],[data-ued],[data-udel]');if(!t)return;var u;
+    b.onclick=function(e){var t=e.target.closest('[data-ush],[data-ued],[data-udel],[data-lib],[data-upf]');if(!t)return;var u;
+      if(t.hasAttribute('data-lib')){var d=library(id)[+t.getAttribute('data-lib')];shareDialog({text:libText(p,d),prod:id,kind:d.kind,title:d.title});return;}
+      if((u=t.getAttribute('data-upf'))){sharePdf(S.updates.filter(function(q){return q.id===u;})[0],p);return;}
       if((u=t.getAttribute('data-ush'))){var x=S.updates.filter(function(q){return q.id===u;})[0];shareDialog({text:updText(p,x),prod:id,kind:'Study update',title:x.title});}
       else if((u=t.getAttribute('data-ued')))updatePanel(id,u);
-      else if((u=t.getAttribute('data-udel')))ask('Delete this study update?','Delete',function(){S.updates=S.updates.filter(function(q){return q.id!==u;});save(true);productInfo(id);},true);};}});}
+      else if((u=t.getAttribute('data-udel')))ask('Delete this study update?','Delete',function(){S.updates=S.updates.filter(function(q){return q.id!==u;});pdfDel(u);save(true);productInfo(id);},true);};}});}
 function updatePanel(pid,uid0){var p=prod(pid),u=uid0?S.updates.filter(function(q){return q.id===uid0;})[0]:{id:uid(),prod:pid,date:today(),title:'',text:'',src:'',url:''},isNew=!uid0;
   openPanel((isNew?'New study update · ':'Edit update · ')+esc(p.name),'<label class="f">Headline<input id="u_t" value="'+esc(u.title)+'" placeholder="e.g. New meta-analysis on renal protection"></label>'+
    '<label class="f" style="margin-top:10px">Date<input type="date" id="u_d" value="'+esc(u.date)+'"></label>'+
    '<label class="f" style="margin-top:10px">Key finding (in your words)<textarea id="u_x" style="min-height:110px">'+esc(u.text)+'</textarea></label>'+
    '<label class="f" style="margin-top:10px">Reference (authors, journal, year) <b style="color:var(--red)">required</b><input id="u_s" value="'+esc(u.src)+'" placeholder="e.g. Mehta KK et al. J Assoc Physicians India 2024"></label>'+
    '<label class="f" style="margin-top:10px">Link (PubMed / DOI)<input id="u_u" type="url" value="'+esc(u.url)+'" placeholder="https://pubmed.ncbi.nlm.nih.gov/…"></label>'+
+   '<label class="f" style="margin-top:10px">Attach the study PDF (optional, open-access or your company copy)<input type="file" id="u_f" accept="application/pdf"></label><div class="sm mut" id="u_fs">'+(u.pdf?'PDF attached: '+esc(u.pdf):'')+'</div>'+
    '<p class="sm mut">Only share findings you can verify in the source, and follow your company’s rules for promotional material.</p>'+
    '<div class="row"><button class="btn p" id="u_save">Save</button></div>',{mount:function(){
      $('#u_save').onclick=function(){u.title=$('#u_t').value.trim();u.date=$('#u_d').value;u.text=$('#u_x').value.trim();u.src=$('#u_s').value.trim();u.url=$('#u_u').value.trim();
        if(!u.title||!u.text)return toast('Add a headline and the finding');if(!u.src&&!u.url)return toast('A reference is required');if(u.url&&!/^https?:\/\//.test(u.url))return toast('Link must start with https://');
+       var fl=$('#u_f').files[0];if(fl){if(fl.size>15e6)return toast('PDF is larger than 15 MB');pdfPut(u.id,fl,function(ok){if(ok){u.pdf=fl.name;}else toast('Could not store the PDF on this iPad');if(isNew&&S.updates.indexOf(u)<0)S.updates.push(u);save(true);productInfo(pid);});return;}
        if(isNew)S.updates.push(u);save(true);productInfo(pid);};}});}
 function callShare(v){var dc=doc(v.doc)||{},list=v.planned.slice();v.prods.forEach(function(x){if(list.indexOf(x)<0)list.push(x);});
   var items=[];list.forEach(function(id){var p=prod(id);if(!p)return;if(window.MOA2D&&MOA2D.has(id))items.push({p:p,k:'m',t:'How '+p.name+' works (with references)'});S.updates.filter(function(u){return u.prod===id;}).forEach(function(u){items.push({p:p,k:'u',u:u,t:p.name+' — '+u.title});});});
