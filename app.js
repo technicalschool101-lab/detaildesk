@@ -1,0 +1,501 @@
+(function(){
+'use strict';
+/* ---------- storage ---------- */
+var KEY='detaildesk.v1';
+function blank(){return {me:{name:'',hq:'',awake:false},doctors:[],chemists:[],patches:[],plans:{},visits:[],cvisits:[],tracks:{},days:{},prodx:[],active:null};}
+var S=(function(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object'){var b=blank();for(var k in s)b[k]=s[k];return b;}}catch(e){}return blank();})();
+var saveT=null;
+function save(now){clearTimeout(saveT);var f=function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Storage is full. Export a backup in Settings and clear old routes.');}};if(now)f();else saveT=setTimeout(f,150);}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+
+/* ---------- helpers ---------- */
+function $(s,r){return (r||document).querySelector(s);}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function pad(n){return (n<10?'0':'')+n;}
+function dstr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function today(){return dstr(new Date());}
+function pdate(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function addDays(s,n){var d=pdate(s);d.setDate(d.getDate()+n);return dstr(d);}
+function niceDate(s){return pdate(s).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});}
+function tm(t){return t?new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):'–';}
+function dur(ms){if(!ms||ms<0)return '0m';var m=Math.round(ms/60000);if(m<60)return m+'m';return Math.floor(m/60)+'h '+pad(m%60)+'m';}
+function clock(ms){var s=Math.max(0,Math.floor(ms/1000));return pad(Math.floor(s/60))+':'+pad(s%60);}
+function hav(a,b){var R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x));}
+function km(track){var t=0;for(var i=1;i<(track||[]).length;i++)t+=hav(track[i-1],track[i]);return t/1000;}
+function daysAgo(s){return Math.round((pdate(today())-pdate(s))/864e5);}
+function toast(m){$$('.toast').forEach(function(x){x.remove();});var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove();},2600);}
+function ask(msg,ok,cb,danger){var d=document.createElement('div');d.className='dlg';d.innerHTML='<div><p style="margin:0 0 16px;font-weight:600">'+esc(msg)+'</p><div class="row" style="justify-content:flex-end"><button class="btn" data-x>Cancel</button><button class="btn '+(danger?'d':'p')+'" data-ok>'+esc(ok)+'</button></div></div>';document.body.appendChild(d);d.onclick=function(e){if(e.target.hasAttribute('data-ok')){d.remove();cb();}else if(e.target===d||e.target.hasAttribute('data-x'))d.remove();};}
+function specName(c){for(var i=0;i<SPECS.length;i++)if(SPECS[i][0]===c)return SPECS[i][1];return c||'';}
+var COLORS=['#a3164a','#0b7f7a','#c26a00','#2f5fb3','#7b3fb0','#3f8f2f','#b3261e','#0a6c95','#8a6d00','#c2185b'];
+
+/* ---------- data access ---------- */
+function prods(){return CATALOG.concat(S.prodx);}
+function prod(id){var a=prods();for(var i=0;i<a.length;i++)if(a[i].id===id)return a[i];return null;}
+function doc(id){for(var i=0;i<S.doctors.length;i++)if(S.doctors[i].id===id)return S.doctors[i];return null;}
+function chem(id){for(var i=0;i<S.chemists.length;i++)if(S.chemists[i].id===id)return S.chemists[i];return null;}
+function patch(id){for(var i=0;i<S.patches.length;i++)if(S.patches[i].id===id)return S.patches[i];return null;}
+function visit(id){for(var i=0;i<S.visits.length;i++)if(S.visits[i].id===id)return S.visits[i];return null;}
+function patchChip(id){var p=patch(id);return p?'<span class="chip"><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)+'</span>':'<span class="chip mut">No patch</span>';}
+function suggest(d){var out=[];prods().forEach(function(p){if(p.tags&&p.tags.indexOf(d.spec)>=0)out.push(p.id);});return out.slice(0,6);}
+function docVisits(id){return S.visits.filter(function(v){return v.doc===id&&v.tout;}).sort(function(a,b){return b.tin-a.tin;});}
+function docStats(id){var v=docVisits(id),tot=0;v.forEach(function(x){tot+=x.tout-x.tin;});return {n:v.length,avg:v.length?tot/v.length:0,last:v[0]||null,tot:tot};}
+function dueIn(d){var st=docStats(d.id);if(!st.last)return -1;var f=+d.freq||freqOf(d.cls);return f-daysAgo(st.last.date);}
+function freqOf(c){return c==='A'?7:c==='B'?15:30;}
+function thumb(p,big){if(p.img)return p.img;if(p.pages&&p.pages.length)return (big?'va/':'vt/')+pad(p.pages[0])+'.jpg';return '';}
+function planOf(date){return S.plans[date]||null;}
+function dayVisits(date){return S.visits.filter(function(v){return v.date===date;});}
+
+/* ---------- location ---------- */
+var LAST=null,watchId=null;
+function onPos(p){var c=p.coords;LAST={lat:c.latitude,lng:c.longitude,acc:c.accuracy,t:Date.now()};var d=today(),day=S.days[d];
+  if(!day||!day.on||c.accuracy>150)return;var tr=S.tracks[d]||(S.tracks[d]=[]),pt=[+c.latitude.toFixed(6),+c.longitude.toFixed(6),Date.now()],l=tr[tr.length-1];
+  if(!l||hav(l,pt)>25||(pt[2]-l[2]>180000&&hav(l,pt)>8)){tr.push(pt);save();var k=$('#kmlive');if(k)k.textContent=km(tr).toFixed(1);}}
+function onPosErr(e){if(e.code===1)toast('Location permission denied. Allow it in Settings › Safari › Location.');}
+function startWatch(){if(watchId!==null||!navigator.geolocation)return;watchId=navigator.geolocation.watchPosition(onPos,onPosErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});}
+function stopWatch(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;}
+function getLoc(cb){if(LAST&&Date.now()-LAST.t<60000)return cb(LAST);if(!navigator.geolocation){toast('Location not available');return cb(null);}
+  navigator.geolocation.getCurrentPosition(function(p){onPos(p);cb(LAST);},function(e){onPosErr(e);cb(null);},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});}
+function navUrl(o){return 'https://maps.apple.com/?daddr='+o.lat+','+o.lng;}
+function gUrl(o){return 'https://www.google.com/maps/dir/?api=1&destination='+o.lat+','+o.lng;}
+/* screen wake lock (iPadOS 16.4+) */
+var wl=null;function wake(){if(!S.me.awake||!('wakeLock' in navigator))return;navigator.wakeLock.request('screen').then(function(l){wl=l;}).catch(function(){});}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){wake();if(S.days[today()]&&S.days[today()].on)startWatch();}else save(true);});
+
+/* ---------- nav ---------- */
+var ICON={
+ today:'<path d="M4 7h16v13H4zM4 11h16M9 3v4M15 3v4"/>',
+ plan:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
+ doctors:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+ medicals:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
+ products:'<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
+ map:'<path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+ reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+var VIEWS=[['today','Today'],['plan','Plan'],['doctors','Doctors'],['medicals','Medicals'],['products','Products'],['map','Map'],['reports','Reports'],['settings','Settings']];
+$('#nav').insertAdjacentHTML('beforeend',VIEWS.map(function(v){return '<a href="#'+v[0]+'" data-v="'+v[0]+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ICON[v[0]]+'</svg>'+v[1]+'</a>';}).join(''));
+var cur='today',MAP=null;
+function route(){var h=(location.hash||'').slice(1);var ok=VIEWS.some(function(v){return v[0]===h;});cur=ok?h:'today';render();}
+window.addEventListener('hashchange',route);
+function render(){if(MAP){MAP.remove();MAP=null;}$$('#nav a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-v')===cur);});var m=$('#main');m.scrollTop=0;
+  try{({today:vToday,plan:vPlan,doctors:vDoctors,medicals:vMedicals,products:vProducts,map:vMap,reports:vReports,settings:vSettings})[cur](m);}catch(e){m.innerHTML='<div class="empty">Something went wrong: '+esc(e.message)+'</div>';console.error(e);}}
+function rerender(){var y=$('#main').scrollTop;render();$('#main').scrollTop=y;}
+
+/* ---------- overlay panel ---------- */
+var ovClose=null;
+function openPanel(title,body,opts){opts=opts||{};var o=$('#ov');o.classList.toggle('full',!!opts.full);
+  $('#ovhd').innerHTML='<h2 style="margin:0;flex:1">'+title+'</h2>'+(opts.head||'')+'<button class="btn s" id="ovx">Close</button>';
+  $('#ovbd').innerHTML=body;$('#ovbd').scrollTop=0;o.classList.add('on');ovClose=opts.onClose||null;
+  $('#ovx').onclick=closePanel;if(opts.mount)opts.mount($('#ovbd'));}
+function closePanel(){var f=ovClose;ovClose=null;$('#ov').classList.remove('on');$('#ovbd').innerHTML='';if(f)f();}
+$('#ovbk').onclick=function(){if(!$('#ov').classList.contains('full'))closePanel();};
+
+/* =========================================================
+   TODAY
+   ========================================================= */
+var dayView=today();
+function vToday(m){var d=dayView,isT=d===today(),pl=planOf(d),day=S.days[d]||{},vs=dayVisits(d),done=vs.filter(function(v){return v.tout;});
+  var tot=0;done.forEach(function(v){tot+=v.tout-v.tin;});
+  var docs=pl?pl.docs.map(doc).filter(Boolean):[];
+  var extra=vs.filter(function(v){return !pl||pl.docs.indexOf(v.doc)<0;}).map(function(v){return doc(v.doc);}).filter(function(x,i,a){return x&&a.indexOf(x)===i;});
+  var all=docs.concat(extra);
+  var h='<div class="top"><div><div class="mut sm">'+(isT?'Today':'Day view')+'</div><h1>'+niceDate(d)+'</h1></div><span class="sp"></span>'+
+    '<button class="btn s" id="dprev" aria-label="Previous day">‹</button><input type="date" id="dpick" value="'+d+'" style="width:auto"><button class="btn s" id="dnext" aria-label="Next day">›</button></div>';
+  if(S.active){var av=visit(S.active),ad=av&&doc(av.doc);if(ad)h+='<div class="card" style="border-color:var(--amber);margin-bottom:14px"><div class="row"><div><div class="sm mut">Call in progress</div><h3>'+esc(ad.name)+'</h3></div><span class="sp"></span><span class="timer" data-since="'+av.tin+'">'+clock(Date.now()-av.tin)+'</span><button class="btn a" id="resume">Open call</button></div></div>';}
+  // day card
+  var tr=S.tracks[d]||[];
+  h+='<div class="kpis"><div class="kpi"><b>'+done.length+'<span style="font-size:16px;color:var(--mut)"> / '+all.length+'</span></b><span>Doctors met</span></div>'+
+     '<div class="kpi"><b>'+dur(tot)+'</b><span>Time with doctors</span></div>'+
+     '<div class="kpi"><b>'+(done.length?dur(tot/done.length):'–')+'</b><span>Avg per call</span></div>'+
+     '<div class="kpi"><b><span id="kmlive" style="font-size:inherit;color:inherit">'+km(tr).toFixed(1)+'</span> km</b><span>Route travelled</span></div></div>';
+  h+='<div class="card" style="margin-bottom:16px"><div class="row"><div><h3>'+(pl&&pl.patch?'Patch: '+esc((patch(pl.patch)||{}).name||'—'):(pl&&pl.type&&pl.type!=='field'?esc(pl.type):'No patch planned'))+'</h3><div class="sm mut">'+
+     (day.start?'Day started '+tm(day.start)+(day.end?' · ended '+tm(day.end)+' · field time '+dur(day.end-day.start):' · route tracking on'):'Start the day to record your route on the map')+'</div></div><span class="sp"></span>'+
+     '<button class="btn s" id="editplan">'+(pl?'Edit plan':'Plan this day')+'</button>'+
+     (isT?(day.on?'<button class="btn d" id="endday">End day</button>':'<button class="btn p" id="startday">'+(day.start?'Resume day':'Start day')+'</button>'):'')+'</div></div>';
+  h+='<div class="row" style="margin-bottom:10px"><h2 style="margin:0">Doctor calls</h2><span class="sp"></span><button class="btn s" id="adddoc">+ Unplanned call</button></div>';
+  if(!all.length)h+='<div class="empty">No doctors planned for this day.<br>Tap <b>Plan this day</b> to pick a patch, or add an unplanned call.</div>';
+  else h+='<div class="list">'+all.map(function(dc,i){var v=vs.filter(function(x){return x.doc===dc.id;}).sort(function(a,b){return b.tin-a.tin;})[0];
+    var st=v?(v.tout?'done':'live'):'',due=dueIn(dc);
+    return '<div class="item st-'+st+'" data-doc="'+dc.id+'"><div class="num">'+(i+1)+'</div><div style="flex:1"><div class="nm">'+esc(dc.name)+' <span class="chip">'+esc(dc.spec)+'</span>'+(dc.cls?' <span class="chip">'+esc(dc.cls)+'</span>':'')+'</div>'+
+      '<div class="meta">'+esc([dc.clinic,dc.area].filter(Boolean).join(' · '))+(dc.best?' · best '+esc(dc.best):'')+'</div>'+
+      (v&&v.tout?'<div class="meta">'+tm(v.tin)+'–'+tm(v.tout)+' · detailed '+v.prods.length+' product'+(v.prods.length===1?'':'s')+'</div>':'')+
+      (!v&&due!==-1&&due<0?'<div class="meta" style="color:var(--red)">Overdue by '+(-due)+' days</div>':'')+'</div>'+
+      (v&&v.tout?'<span class="dur" style="color:var(--teal)">'+dur(v.tout-v.tin)+'</span>':'')+
+      (dc.lat?'<a class="btn s" href="'+navUrl(dc)+'" target="_blank" rel="noopener" data-stop>Go</a>':'')+
+      (isT?(v&&!v.tout?'<button class="btn a s" data-open="'+v.id+'">Open</button>':'<button class="btn '+(v?'s':'p s')+'" data-start="'+dc.id+'">'+(v?'Again':'Start call')+'</button>'):'')+'</div>';}).join('')+'</div>';
+  // medicals
+  var meds=pl&&pl.meds?pl.meds.map(chem).filter(Boolean):[];
+  if(meds.length){h+='<h2 style="margin-top:22px">Medical stores</h2><div class="list">'+meds.map(function(c){var cv=S.cvisits.filter(function(x){return x.chem===c.id&&x.date===d;})[0];
+    return '<div class="item" data-chem="'+c.id+'"><div class="num" style="border-radius:8px;'+(cv?'background:var(--teal);color:#fff':'')+'">Rx</div><div style="flex:1"><div class="nm">'+esc(c.name)+'</div><div class="meta">'+esc(c.addr||'')+(cv?' · visited '+tm(cv.t):'')+'</div></div>'+
+    (c.lat?'<a class="btn s" href="'+navUrl(c)+'" target="_blank" rel="noopener" data-stop>Go</a>':'')+(isT&&!cv?'<button class="btn s" data-cvisit="'+c.id+'">Mark visited</button>':'')+'</div>';}).join('')+'</div>';}
+  m.innerHTML=h;
+  $('#dpick').onchange=function(){if(this.value){dayView=this.value;render();}};
+  $('#dprev').onclick=function(){dayView=addDays(dayView,-1);render();};
+  $('#dnext').onclick=function(){dayView=addDays(dayView,1);render();};
+  $('#editplan').onclick=function(){dayPlanPanel(d,render);};
+  $('#adddoc').onclick=function(){pickDoctor(function(id){var p=S.plans[d]||(S.plans[d]={type:'field',patch:'',docs:[],meds:[]});if(p.docs.indexOf(id)<0)p.docs.push(id);save();render();});};
+  if($('#resume'))$('#resume').onclick=function(){visitPanel(S.active);};
+  if($('#startday'))$('#startday').onclick=function(){var dd=S.days[d]||(S.days[d]={});if(!dd.start)dd.start=Date.now();dd.on=true;dd.end=null;save(true);startWatch();wake();toast('Day started. Keep DetailDesk open for an accurate route.');render();};
+  if($('#endday'))$('#endday').onclick=function(){ask('End the day and stop route tracking?','End day',function(){var dd=S.days[d];dd.on=false;dd.end=Date.now();stopWatch();save(true);render();});};
+  m.onclick=function(e){var t=e.target.closest('[data-start],[data-open],[data-cvisit],[data-stop],[data-doc],[data-chem]');if(!t)return;
+    if(t.hasAttribute('data-stop'))return;
+    if(t.hasAttribute('data-start'))return startVisit(t.getAttribute('data-start'));
+    if(t.hasAttribute('data-open'))return visitPanel(t.getAttribute('data-open'));
+    if(t.hasAttribute('data-cvisit')){var id=t.getAttribute('data-cvisit');getLoc(function(l){S.cvisits.push({id:uid(),chem:id,date:d,t:Date.now(),loc:l?[l.lat,l.lng]:null});var c=chem(id);if(c&&!c.lat&&l){c.lat=l.lat;c.lng=l.lng;}save();render();});return;}
+    if(t.hasAttribute('data-doc'))return doctorPanel(t.getAttribute('data-doc'));
+    if(t.hasAttribute('data-chem'))return chemPanel(t.getAttribute('data-chem'));};
+}
+setInterval(function(){$$('[data-since]').forEach(function(el){el.textContent=clock(Date.now()-(+el.getAttribute('data-since')));});},1000);
+
+/* ---------- visits ---------- */
+function startVisit(docId){if(S.active){var a=visit(S.active);if(a&&!a.tout){toast('Finish the call that is open first');return visitPanel(S.active);}}
+  var dc=doc(docId),planned=(dc.prods&&dc.prods.length?dc.prods:suggest(dc)).slice();
+  var v={id:uid(),doc:docId,date:today(),tin:Date.now(),tout:null,loc:null,planned:planned,prods:[],samples:'',fb:'',notes:'',next:addDays(today(),+dc.freq||freqOf(dc.cls))};
+  S.visits.push(v);S.active=v.id;save(true);
+  var dd=S.days[today()];if(!dd||!dd.on){var x=S.days[today()]||(S.days[today()]={});if(!x.start)x.start=Date.now();x.on=true;startWatch();}
+  getLoc(function(l){if(l){v.loc=[l.lat,l.lng];if(!dc.lat){dc.lat=l.lat;dc.lng=l.lng;toast('Saved this spot as '+dc.name+'’s location');}save();}});
+  visitPanel(v.id);}
+function visitPanel(vid){var v=visit(vid);if(!v)return;var dc=doc(v.doc)||{name:'?'};
+  function body(){var list=v.planned.slice();v.prods.forEach(function(p){if(list.indexOf(p)<0)list.push(p);});
+    return '<div class="row" style="margin-bottom:12px"><div><div class="sm mut">'+esc(dc.spec)+' · '+esc(dc.clinic||'')+'</div><div class="sm mut">In at '+tm(v.tin)+(v.tout?' · out '+tm(v.tout):'')+'</div></div><span class="sp"></span>'+
+      (v.tout?'<span class="dur" style="font-size:26px;color:var(--teal)">'+dur(v.tout-v.tin)+'</span>':'<span class="timer" data-since="'+v.tin+'">'+clock(Date.now()-v.tin)+'</span>')+'</div>'+
+      '<button class="btn p" id="vdetail" style="width:100%;min-height:56px;font-size:18px">Show VA &amp; detail '+list.length+' product'+(list.length===1?'':'s')+'</button>'+
+      '<div class="sec">Products for this call · tick what you detailed</div><div class="list" id="vplist">'+list.map(function(id,i){var p=prod(id);if(!p)return '';var ok=v.prods.indexOf(id)>=0;
+        return '<div class="pr'+(ok?' ok':'')+'"><button class="chk'+(ok?' on':'')+'" data-tick="'+id+'" aria-label="Detailed">'+(ok?'✓':'')+'</button>'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="" loading="lazy">':'<div class="ph"></div>')+
+        '<div style="flex:1"><b>'+esc(p.name)+'</b><div class="sm mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.comp)+'</div></div><button class="btn s" data-show="'+i+'">Show</button><button class="btn s" data-rm="'+id+'" aria-label="Remove">×</button></div>';}).join('')+'</div>'+
+      '<button class="btn s" id="vadd" style="margin-top:8px">+ Add product</button>'+
+      '<div class="sec">Call notes</div><div class="grid2"><label class="f">Samples / inputs given<input id="vs1" value="'+esc(v.samples)+'" placeholder="e.g. Rejudeep-NT 2 strips"></label>'+
+      '<label class="f">Doctor response<select id="vfb">'+['','Will prescribe','Already prescribing','Positive','Neutral','Not interested','Needs more data'].map(function(o){return '<option'+(o===v.fb?' selected':'')+'>'+o+'</option>';}).join('')+'</select></label></div>'+
+      '<label class="f" style="margin-top:10px">Remarks / queries<textarea id="vnotes">'+esc(v.notes)+'</textarea></label>'+
+      '<label class="f" style="margin-top:10px">Next visit<input type="date" id="vnext" value="'+esc(v.next||'')+'"></label>'+
+      '<div class="row" style="margin-top:18px">'+(v.tout?'<button class="btn p" id="vsave">Save changes</button>':'<button class="btn t" id="vend" style="min-height:52px;flex:1">End call &amp; save</button>')+'<button class="btn d" id="vdel">'+(v.tout?'Delete call':'Discard')+'</button></div>';}
+  function grab(){var a=$('#vs1');if(!a)return;v.samples=a.value;v.fb=$('#vfb').value;v.notes=$('#vnotes').value;v.next=$('#vnext').value;}
+  function mount(b){b.onclick=function(e){var t=e.target.closest('button');if(!t)return;grab();var list=v.planned.slice();v.prods.forEach(function(p){if(list.indexOf(p)<0)list.push(p);});
+      if(t.id==='vdetail'){viewer(list.map(prod).filter(Boolean),0,v);return;}
+      if(t.hasAttribute('data-show')){viewer(list.map(prod).filter(Boolean),+t.getAttribute('data-show'),v);return;}
+      if(t.hasAttribute('data-tick')){var id=t.getAttribute('data-tick'),k=v.prods.indexOf(id);if(k>=0)v.prods.splice(k,1);else v.prods.push(id);save();refresh();return;}
+      if(t.hasAttribute('data-rm')){var r=t.getAttribute('data-rm');v.planned=v.planned.filter(function(x){return x!==r;});v.prods=v.prods.filter(function(x){return x!==r;});save();refresh();return;}
+      if(t.id==='vadd'){pickProduct(function(pid){if(v.planned.indexOf(pid)<0)v.planned.push(pid);save();refresh();});return;}
+      if(t.id==='vend'){v.tout=Date.now();if(S.active===v.id)S.active=null;if(v.next)dc.nextVisit=v.next;save(true);closePanel();toast('Call saved · '+dur(v.tout-v.tin));return;}
+      if(t.id==='vsave'){if(v.next)dc.nextVisit=v.next;save(true);closePanel();toast('Saved');return;}
+      if(t.id==='vdel'){ask(v.tout?'Delete this call record?':'Discard this call?','Delete',function(){S.visits=S.visits.filter(function(x){return x!==v;});if(S.active===v.id)S.active=null;save(true);closePanel();},true);}};}
+  function refresh(){var b=$('#ovbd'),y=b.scrollTop;b.innerHTML=body();mount(b);b.scrollTop=y;}
+  openPanel(esc(dc.name),body(),{full:true,mount:mount,onClose:function(){grab();save(true);if(cur==='today'||cur==='doctors')rerender();}});
+  VREFRESH=refresh;}
+var VREFRESH=null;
+
+/* ---------- VA viewer ---------- */
+function viewer(list,start,v){var slides=[];list.forEach(function(p){if(p.pages&&p.pages.length)p.pages.forEach(function(pg){slides.push({p:p,src:'va/'+pad(pg)+'.jpg',pg:pg});});else slides.push({p:p,src:p.img||'',pg:0});});
+  if(!slides.length)return;var first=0;for(var i=0;i<slides.length;i++)if(slides[i].p===list[start]){first=i;break;}
+  var vw=$('#vw'),vs=$('#vs');
+  $('#vtabs').innerHTML=list.map(function(p,i){return '<button data-j="'+i+'" class="'+(v&&v.prods.indexOf(p.id)>=0?'dn':'')+'">'+esc(p.name)+'</button>';}).join('');
+  vs.innerHTML=slides.map(function(s){return '<div>'+(s.src?'<img src="'+esc(s.src)+'" alt="'+esc(s.p.name)+' visual aid" loading="lazy" decoding="async">':'<div class="txt"><h1>'+esc(s.p.name)+'</h1><p>'+esc(s.p.comp)+'</p><p class="mut">'+esc(s.p.use||'')+'</p></div>')+'</div>';}).join('');
+  vw.classList.add('on');var idx=-1,timerT=null;
+  function show(i){var el=vs.children[i];if(el)vs.scrollTo({left:el.offsetLeft,behavior:'auto'});}
+  function onIdx(){var i=Math.round(vs.scrollLeft/Math.max(1,vs.clientWidth));if(i===idx)return;idx=i;var s=slides[i];if(!s)return;
+    $('#vinfo').textContent=s.p.name+(s.pg?' · VA page '+s.pg:'')+' · '+(i+1)+'/'+slides.length;
+    $$('#vtabs button').forEach(function(b){b.classList.toggle('on',list[+b.getAttribute('data-j')]===s.p);});
+    var on=$('#vtabs button.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'});
+    clearTimeout(timerT);if(v)timerT=setTimeout(function(){if(v.prods.indexOf(s.p.id)<0){v.prods.push(s.p.id);if(v.planned.indexOf(s.p.id)<0)v.planned.push(s.p.id);save();if(on)on.classList.add('dn');}},2500);}
+  vs.onscroll=function(){clearTimeout(vs._t);vs._t=setTimeout(onIdx,80);};
+  $('#vtabs').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=list[+b.getAttribute('data-j')];for(var i=0;i<slides.length;i++)if(slides[i].p===p){show(i);break;}};
+  $('#vwprev').onclick=function(){show(Math.max(0,idx-1));};$('#vwnext').onclick=function(){show(Math.min(slides.length-1,idx+1));};
+  $('#vclose').onclick=close;
+  function key(e){if(e.key==='ArrowRight')$('#vwnext').click();else if(e.key==='ArrowLeft')$('#vwprev').click();else if(e.key==='Escape')close();}
+  document.addEventListener('keydown',key);
+  function close(){clearTimeout(timerT);vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
+  requestAnimationFrame(function(){show(first);setTimeout(onIdx,60);});}
+
+/* ---------- pickers ---------- */
+function pickDoctor(cb,exclude,cancel){var q='',picked=false;exclude=exclude||[];
+  function list(){var a=S.doctors.filter(function(d){return exclude.indexOf(d.id)<0&&(d.name+' '+d.clinic+' '+d.area+' '+d.spec).toLowerCase().indexOf(q)>=0;});
+    return a.length?a.map(function(d){return '<div class="item" data-pick="'+d.id+'"><div style="flex:1"><div class="nm">'+esc(d.name)+' <span class="chip">'+esc(d.spec)+'</span></div><div class="meta">'+esc([d.clinic,d.area].filter(Boolean).join(' · '))+'</div></div>'+patchChip(d.patch)+'</div>';}).join(''):'<div class="empty">No doctors found. Add doctors in the Doctors tab.</div>';}
+  openPanel('Choose doctor','<input id="pq" placeholder="Search name, clinic, area" style="margin-bottom:12px"><div class="list" id="pl">'+list()+'</div>',{onClose:function(){if(!picked&&cancel)setTimeout(cancel,0);},mount:function(b){$('#pq').oninput=function(){q=this.value.toLowerCase();$('#pl').innerHTML=list();};b.onclick=function(e){var t=e.target.closest('[data-pick]');if(t){var id=t.getAttribute('data-pick');picked=true;closePanel();cb(id);}};}});}
+function pickProduct(cb){var q='';
+  var wrap=document.createElement('div');wrap.className='dlg';wrap.innerHTML='<div style="width:min(560px,94vw);max-height:80vh;display:flex;flex-direction:column"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;flex:1">Add product</h2><button class="btn s" data-x>Close</button></div><input id="ppq" placeholder="Search product or molecule" style="margin-bottom:10px"><div class="list" id="ppl" style="overflow-y:auto"></div></div>';
+  document.body.appendChild(wrap);
+  function draw(){$('#ppl',wrap).innerHTML=prods().filter(function(p){return (p.name+' '+p.comp+' '+p.use).toLowerCase().indexOf(q)>=0;}).map(function(p){return '<div class="pr" data-pp="'+p.id+'" style="cursor:pointer">'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="" loading="lazy">':'<div class="ph"></div>')+'<div style="flex:1"><b>'+esc(p.name)+'</b><div class="sm mut">'+esc(p.comp)+'</div></div></div>';}).join('');}
+  draw();$('#ppq',wrap).oninput=function(){q=this.value.toLowerCase();draw();};
+  wrap.onclick=function(e){if(e.target===wrap||e.target.hasAttribute('data-x')){wrap.remove();return;}var t=e.target.closest('[data-pp]');if(t){wrap.remove();cb(t.getAttribute('data-pp'));}};}
+
+/* =========================================================
+   PLAN: patches + calendar
+   ========================================================= */
+var calMonth=today().slice(0,7);
+function vPlan(m){var h='<div class="top"><div><div class="mut sm">Tour programme</div><h1>Patches &amp; day plan</h1></div></div>';
+  h+='<div style="display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px" id="plg">';
+  h+='<div><div class="row" style="margin-bottom:10px"><h2 style="margin:0;flex:1">Patches</h2><button class="btn p s" id="addpatch">+ Patch</button></div>';
+  if(!S.patches.length)h+='<div class="empty">A patch is an area you cover on one day, e.g. "Civil Lines" or "Station Road". Create patches, then assign doctors to them.</div>';
+  h+='<div class="list">'+S.patches.map(function(p){var nd=S.doctors.filter(function(d){return d.patch===p.id;}).length,nc=S.chemists.filter(function(c){return c.patch===p.id;}).length;
+    return '<div class="item" data-patch="'+p.id+'"><span class="dot" style="background:'+p.color+';width:14px;height:14px"></span><div style="flex:1"><div class="nm">'+esc(p.name)+'</div><div class="meta">'+nd+' doctors · '+nc+' medicals'+(p.days?' · usually '+esc(p.days):'')+'</div></div></div>';}).join('')+'</div></div>';
+  // calendar
+  var y=+calMonth.slice(0,4),mo=+calMonth.slice(5,7)-1,first=new Date(y,mo,1),n=new Date(y,mo+1,0).getDate(),off=(first.getDay()+6)%7;
+  h+='<div><div class="row" style="margin-bottom:10px"><button class="btn s" id="cprev" aria-label="Previous month">‹</button><h2 style="margin:0;flex:1;text-align:center">'+first.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</h2><button class="btn s" id="cnext" aria-label="Next month">›</button></div>';
+  h+='<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(w){return '<div class="sm mut" style="text-align:center;font-weight:700">'+w+'</div>';}).join('');
+  for(var i=0;i<off;i++)h+='<div></div>';
+  for(var dd=1;dd<=n;dd++){var ds=y+'-'+pad(mo+1)+'-'+pad(dd),pl=planOf(ds),pt=pl&&patch(pl.patch),vc=dayVisits(ds).filter(function(v){return v.tout;}).length,isT=ds===today();
+    h+='<button data-day="'+ds+'" style="min-height:78px;border-radius:12px;border:'+(isT?'2px solid var(--wine2)':'1px solid var(--line)')+';background:'+(pt?pt.color+'1f':'var(--card)')+';text-align:left;padding:6px 7px;display:flex;flex-direction:column;gap:2px;cursor:pointer;overflow:hidden">'+
+      '<b style="font-size:14px">'+dd+'</b>'+(pt?'<span style="font-size:12px;font-weight:700;color:'+pt.color+';line-height:1.15">'+esc(pt.name)+'</span>':(pl&&pl.type&&pl.type!=='field'?'<span class="sm mut" style="font-size:12px">'+esc(pl.type)+'</span>':''))+
+      (pl&&pl.docs&&pl.docs.length?'<span class="mut" style="font-size:12px">'+(vc?vc+'/':'')+pl.docs.length+' dr</span>':'')+'</button>';}
+  h+='</div><p class="sm mut">Tap a day to choose its patch and doctors. Doctors in a patch are added automatically; untick anyone you’ll skip.</p></div></div>';
+  m.innerHTML=h;
+  var mq=window.matchMedia('(max-width:820px)');if(mq.matches)$('#plg').style.gridTemplateColumns='minmax(0,1fr)';
+  $('#addpatch').onclick=function(){patchPanel(null);};
+  $('#cprev').onclick=function(){var d=new Date(y,mo-1,1);calMonth=dstr(d).slice(0,7);render();};
+  $('#cnext').onclick=function(){var d=new Date(y,mo+1,1);calMonth=dstr(d).slice(0,7);render();};
+  m.onclick=function(e){var t=e.target.closest('[data-patch],[data-day]');if(!t)return;if(t.hasAttribute('data-patch'))patchPanel(t.getAttribute('data-patch'));else dayPlanPanel(t.getAttribute('data-day'),render);};}
+function patchPanel(id){var p=id?patch(id):{id:uid(),name:'',color:COLORS[S.patches.length%COLORS.length],days:''},isNew=!id;
+  var docs=S.doctors.filter(function(d){return d.patch===p.id;});
+  openPanel(isNew?'New patch':esc(p.name),'<label class="f">Patch / area name<input id="pn" value="'+esc(p.name)+'" placeholder="e.g. Civil Lines"></label>'+
+    '<label class="f" style="margin-top:10px">Usual days (optional)<input id="pdays" value="'+esc(p.days||'')+'" placeholder="e.g. Mon & Thu"></label>'+
+    '<div class="sec">Colour</div><div class="row" id="pcol">'+COLORS.map(function(c){return '<button class="chk'+(c===p.color?' on':'')+'" data-c="'+c+'" style="background:'+c+';border-color:'+(c===p.color?'var(--ink)':c)+';width:40px;height:40px;border-width:3px" aria-label="Colour"></button>';}).join('')+'</div>'+
+    (isNew?'':'<div class="sec">Doctors in this patch ('+docs.length+')</div><div class="list">'+(docs.map(function(d){return '<div class="item" style="cursor:default"><div style="flex:1"><div class="nm">'+esc(d.name)+'</div><div class="meta">'+esc(d.spec)+' · '+esc(d.clinic||'')+'</div></div></div>';}).join('')||'<div class="empty">Set the patch on each doctor’s card.</div>')+'</div>')+
+    '<div class="row" style="margin-top:18px"><button class="btn p" id="psave">Save</button>'+(isNew?'':'<button class="btn d" id="pdel">Delete patch</button>')+'</div>',
+    {mount:function(b){$('#pcol').onclick=function(e){var t=e.target.closest('[data-c]');if(!t)return;p.color=t.getAttribute('data-c');$$('#pcol .chk').forEach(function(x){x.classList.toggle('on',x===t);x.style.borderColor=x===t?'var(--ink)':x.getAttribute('data-c');});};
+      $('#psave').onclick=function(){var nm=$('#pn').value.trim();if(!nm)return toast('Give the patch a name');p.name=nm;p.days=$('#pdays').value.trim();if(isNew)S.patches.push(p);save(true);closePanel();rerender();};
+      if($('#pdel'))$('#pdel').onclick=function(){ask('Delete patch "'+p.name+'"? Doctors stay, without a patch.','Delete',function(){S.patches=S.patches.filter(function(x){return x!==p;});S.doctors.forEach(function(d){if(d.patch===p.id)d.patch='';});S.chemists.forEach(function(d){if(d.patch===p.id)d.patch='';});save(true);closePanel();rerender();},true);};}});}
+function dayPlanPanel(ds,after){var pl=S.plans[ds]?JSON.parse(JSON.stringify(S.plans[ds])):{type:'field',patch:'',docs:[],meds:[]};
+  function body(){var inP=S.doctors.filter(function(d){return pl.patch&&d.patch===pl.patch;}),others=pl.docs.map(doc).filter(function(d){return d&&inP.indexOf(d)<0;});
+    var order=pl.docs.map(doc).filter(Boolean);inP.forEach(function(d){if(order.indexOf(d)<0)order.push(d);});
+    var medsP=S.chemists.filter(function(c){return pl.patch&&c.patch===pl.patch;});
+    return '<div class="grid2"><label class="f">Day type<select id="dtype">'+['field','Meeting','Leave','Holiday','Admin day'].map(function(t){return '<option value="'+t+'"'+(t===pl.type?' selected':'')+'>'+(t==='field'?'Field work':t)+'</option>';}).join('')+'</select></label>'+
+      '<label class="f">Patch<select id="dpatch"><option value="">— choose —</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===pl.patch?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label></div>'+
+      '<div class="sec">Doctors · in calling order</div>'+(order.length?'<div class="list">'+order.map(function(d){var on=pl.docs.indexOf(d.id)>=0,due=dueIn(d),st=docStats(d.id);
+        return '<div class="pr'+(on?' ok':'')+'"><button class="chk'+(on?' on':'')+'" data-dt="'+d.id+'" aria-label="Include">'+(on?'✓':'')+'</button><div style="flex:1"><b>'+esc(d.name)+'</b> <span class="chip">'+esc(d.spec)+'</span>'+(d.cls?' <span class="chip">'+esc(d.cls)+'</span>':'')+
+        '<div class="sm mut">'+(st.last?'Last met '+daysAgo(st.last.date)+'d ago'+(due<0?' · <span style="color:var(--red)">overdue</span>':''):'Not met yet')+(st.n?' · avg '+dur(st.avg):'')+(d.best?' · best '+esc(d.best):'')+'</div></div>'+
+        (on?'<button class="btn s" data-up="'+d.id+'" aria-label="Move up">↑</button><button class="btn s" data-dn="'+d.id+'" aria-label="Move down">↓</button>':'')+'</div>';}).join('')+'</div>':'<div class="empty">'+(pl.patch?'No doctors in this patch yet.':'Choose a patch to load its doctors.')+'</div>')+
+      '<button class="btn s" id="dadd" style="margin-top:8px">+ Add doctor from another patch</button>'+
+      (medsP.length?'<div class="sec">Medical stores</div><div class="list">'+medsP.map(function(c){var on=(pl.meds||[]).indexOf(c.id)>=0;return '<div class="pr'+(on?' ok':'')+'"><button class="chk'+(on?' on':'')+'" data-mt="'+c.id+'" aria-label="Include">'+(on?'✓':'')+'</button><div style="flex:1"><b>'+esc(c.name)+'</b><div class="sm mut">'+esc(c.addr||'')+'</div></div></div>';}).join('')+'</div>':'')+
+      '<div class="row" style="margin-top:18px"><button class="btn p" id="dsave">Save plan</button><button class="btn" id="drep">Save &amp; repeat weekly this month</button>'+(S.plans[ds]?'<button class="btn d" id="dclr">Clear day</button>':'')+'</div>';}
+  function mount(b){$('#dpatch').onchange=function(){pl.patch=this.value;pl.docs=S.doctors.filter(function(d){return d.patch===pl.patch;}).map(function(d){return d.id;});pl.meds=S.chemists.filter(function(c){return c.patch===pl.patch;}).map(function(c){return c.id;});refresh();};
+    $('#dtype').onchange=function(){pl.type=this.value;};
+    b.onclick=function(e){var t=e.target.closest('button');if(!t)return;var id;
+      if((id=t.getAttribute('data-dt'))){var k=pl.docs.indexOf(id);if(k>=0)pl.docs.splice(k,1);else pl.docs.push(id);refresh();}
+      else if((id=t.getAttribute('data-mt'))){pl.meds=pl.meds||[];var j=pl.meds.indexOf(id);if(j>=0)pl.meds.splice(j,1);else pl.meds.push(id);refresh();}
+      else if((id=t.getAttribute('data-up'))||(id=t.getAttribute('data-dn'))){var i=pl.docs.indexOf(id),to=i+(t.hasAttribute('data-up')?-1:1);if(to>=0&&to<pl.docs.length){pl.docs.splice(i,1);pl.docs.splice(to,0,id);}refresh();}
+      else if(t.id==='dadd'){pickDoctor(function(nid){if(pl.docs.indexOf(nid)<0)pl.docs.push(nid);reopen();},pl.docs,reopen);}
+      else if(t.id==='dsave'){S.plans[ds]=pl;save(true);closePanel();if(after)after();}
+      else if(t.id==='drep'){S.plans[ds]=pl;var d=ds,c=0;while(true){d=addDays(d,7);if(d.slice(0,7)!==ds.slice(0,7))break;S.plans[d]=JSON.parse(JSON.stringify(pl));c++;}save(true);closePanel();toast('Copied to '+c+' more '+pdate(ds).toLocaleDateString('en-IN',{weekday:'long'})+(c===1?'':'s'));if(after)after();}
+      else if(t.id==='dclr'){delete S.plans[ds];save(true);closePanel();if(after)after();}};}
+  function refresh(){var b=$('#ovbd'),y=b.scrollTop;b.innerHTML=body();mount(b);b.scrollTop=y;}
+  function reopen(){openPanel('Plan · '+niceDate(ds),body(),{mount:mount});}
+  reopen();}
+
+/* =========================================================
+   DOCTORS
+   ========================================================= */
+var dq='',dpf='',dsf='',dsort='name';
+function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===dpf)&&(!dsf||d.spec===dsf)&&(d.name+' '+(d.clinic||'')+' '+(d.area||'')+' '+(d.addr||'')).toLowerCase().indexOf(dq)>=0;});
+  var st={};a.forEach(function(d){st[d.id]=docStats(d.id);});
+  a.sort(function(x,y){if(dsort==='last'){var lx=st[x.id].last?st[x.id].last.tin:0,ly=st[y.id].last?st[y.id].last.tin:0;return lx-ly;}if(dsort==='time')return st[y.id].avg-st[x.id].avg;return x.name.localeCompare(y.name);});
+  var h='<div class="top"><div><div class="mut sm">'+S.doctors.length+' doctors</div><h1>Doctors</h1></div><span class="sp"></span><button class="btn p" id="dnew">+ Add doctor</button></div>'+
+    '<div class="row" style="margin-bottom:12px"><input id="dq" placeholder="Search name, clinic, area" value="'+esc(dq)+'" style="flex:2;min-width:200px">'+
+    '<select id="dpf" style="flex:1;min-width:140px"><option value="">All patches</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===dpf?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select>'+
+    '<select id="dsf" style="flex:1;min-width:140px"><option value="">All specialties</option>'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===dsf?' selected':'')+'>'+s[1]+'</option>';}).join('')+'</select>'+
+    '<select id="dsort" style="flex:1;min-width:140px">'+[['name','Sort: name'],['last','Sort: not met longest'],['time','Sort: most time']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===dsort?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>';
+  if(!S.doctors.length)h+='<div class="empty">Add your doctors here: name, specialty, clinic address, patch and the products you want to detail to each.<br><br><button class="btn" id="demo">Load sample data to try the app</button></div>';
+  else if(!a.length)h+='<div class="empty">No doctors match.</div>';
+  h+='<div class="list">'+a.map(function(d){var s=st[d.id],due=dueIn(d);
+    return '<div class="item" data-doc="'+d.id+'"><div class="num" style="background:'+((patch(d.patch)||{}).color||'var(--bg2)')+';color:#fff">'+esc((d.name.replace(/^dr\.?\s*/i,'')[0]||'?').toUpperCase())+'</div>'+
+      '<div style="flex:1"><div class="nm">'+esc(d.name)+' <span class="chip">'+esc(d.spec)+'</span>'+(d.cls?' <span class="chip">'+esc(d.cls)+'</span>':'')+(d.lat?'':' <span class="chip" style="color:var(--amber)">no location</span>')+'</div>'+
+      '<div class="meta">'+esc([d.clinic,d.area].filter(Boolean).join(' · '))+' · '+(d.prods&&d.prods.length?d.prods.length+' products planned':'products not planned')+'</div>'+
+      '<div class="meta">'+(s.last?'Last met '+niceDate(s.last.date)+' ('+daysAgo(s.last.date)+'d)'+(due<0?' · <span style="color:var(--red)">overdue</span>':''):'Not met yet')+(s.n?' · '+s.n+' calls · avg '+dur(s.avg):'')+'</div></div>'+patchChip(d.patch)+'</div>';}).join('')+'</div>';
+  m.innerHTML=h;
+  $('#dq').oninput=function(){dq=this.value.toLowerCase();var p=this.selectionStart;render();var i=$('#dq');i.focus();try{i.setSelectionRange(p,p);}catch(e){}};
+  $('#dpf').onchange=function(){dpf=this.value;render();};$('#dsf').onchange=function(){dsf=this.value;render();};$('#dsort').onchange=function(){dsort=this.value;render();};
+  $('#dnew').onclick=function(){doctorPanel(null);};if($('#demo'))$('#demo').onclick=loadDemo;
+  m.onclick=function(e){var t=e.target.closest('[data-doc]');if(t)doctorPanel(t.getAttribute('data-doc'));};}
+
+function doctorPanel(id){var d=id?doc(id):{id:uid(),name:'',qual:'',spec:'GP',clinic:'',addr:'',area:'',patch:dpf||'',phone:'',cls:'B',freq:'',best:'',notes:'',lat:null,lng:null,prods:[]},isNew=!id;
+  var tmp={lat:d.lat,lng:d.lng,prods:(d.prods||[]).slice()},mm=null,mk=null;
+  function prodRows(){return tmp.prods.length?tmp.prods.map(function(pid,i){var p=prod(pid);if(!p)return '';return '<div class="pr"><div class="num">'+(i+1)+'</div>'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="" loading="lazy">':'<div class="ph"></div>')+'<div style="flex:1"><b>'+esc(p.name)+'</b><div class="sm mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.comp)+'</div></div><button class="btn s" data-pu="'+i+'" aria-label="Move up">↑</button><button class="btn s" data-px="'+i+'" aria-label="Remove">×</button></div>';}).join(''):'<div class="empty">No products planned. Add them or use the suggestions for '+esc(specName(d.spec))+'.</div>';}
+  var hist=docVisits(d.id),st=docStats(d.id);
+  var body='<div class="grid2"><label class="f">Doctor name<input id="f_name" value="'+esc(d.name)+'" placeholder="Dr. "></label><label class="f">Qualification<input id="f_qual" value="'+esc(d.qual)+'" placeholder="MBBS, MD"></label>'+
+    '<label class="f">Specialty<select id="f_spec">'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===d.spec?' selected':'')+'>'+s[1]+'</option>';}).join('')+'</select></label>'+
+    '<label class="f">Patch<select id="f_patch"><option value="">— none —</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===d.patch?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label>'+
+    '<label class="f">Clinic / hospital<input id="f_clinic" value="'+esc(d.clinic)+'"></label><label class="f">Area / locality<input id="f_area" value="'+esc(d.area)+'"></label>'+
+    '<label class="f">Class<select id="f_cls">'+['A','B','C'].map(function(c){return '<option'+(c===d.cls?' selected':'')+'>'+c+'</option>';}).join('')+'</select></label>'+
+    '<label class="f">Visit every (days)<input id="f_freq" inputmode="numeric" value="'+esc(d.freq)+'" placeholder="A 7 · B 15 · C 30"></label>'+
+    '<label class="f">Best time to meet<input id="f_best" value="'+esc(d.best)+'" placeholder="e.g. 11–1, after OPD"></label><label class="f">Phone<input id="f_phone" type="tel" value="'+esc(d.phone)+'"></label></div>'+
+    '<label class="f" style="margin-top:10px">Full address<textarea id="f_addr" style="min-height:60px">'+esc(d.addr)+'</textarea></label>'+
+    '<label class="f" style="margin-top:10px">Notes (prescribing habits, competitor brands, birthday…)<textarea id="f_notes">'+esc(d.notes)+'</textarea></label>'+
+    '<div class="sec">Products to detail · in order</div><div class="list" id="dprods">'+prodRows()+'</div><div class="row" style="margin-top:8px"><button class="btn s" id="padd">+ Add product</button><button class="btn s" id="psug">Use suggestions for specialty</button></div>'+
+    '<div class="sec">Location</div><div class="row"><span class="sm" id="locs">'+(tmp.lat?tmp.lat.toFixed(5)+', '+tmp.lng.toFixed(5):'Not set. Tap the map, use your current location, or it is saved at your first call.')+'</span><span class="sp"></span><button class="btn s" id="lme">Use my location</button>'+(tmp.lat?'<a class="btn s" href="'+navUrl(tmp)+'" target="_blank" rel="noopener">Apple Maps</a><a class="btn s" href="'+gUrl(tmp)+'" target="_blank" rel="noopener">Google Maps</a>':'')+'</div><div class="mini-map" id="dmap"></div>'+
+    (isNew?'':'<div class="sec">Call history · '+st.n+' calls · avg '+dur(st.avg)+' · total '+dur(st.tot)+'</div>'+(hist.length?'<div class="scroll"><table><thead><tr><th>Date</th><th>In–out</th><th class="r">Time</th><th>Detailed</th><th>Response</th></tr></thead><tbody>'+hist.map(function(v){return '<tr data-v="'+v.id+'" style="cursor:pointer"><td>'+niceDate(v.date)+'</td><td>'+tm(v.tin)+'–'+tm(v.tout)+'</td><td class="r">'+dur(v.tout-v.tin)+'</td><td>'+esc(v.prods.map(function(p){return (prod(p)||{}).name;}).join(', '))+'</td><td>'+esc(v.fb||'')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">No calls yet.</div>'))+
+    '<div class="row" style="margin-top:18px"><button class="btn p" id="dsave">Save</button>'+(isNew?'':'<button class="btn t" id="dcall">Start call now</button><button class="btn d" id="ddel">Delete</button>')+'</div>';
+  function setLoc(lat,lng){tmp.lat=lat;tmp.lng=lng;$('#locs').textContent=lat.toFixed(5)+', '+lng.toFixed(5);if(mm){if(mk)mk.setLatLng([lat,lng]);else mk=L.marker([lat,lng],{icon:pin(((patch($('#f_patch').value)||{}).color)||'#a3164a','')}).addTo(mm);}}
+  function grab(){['name','qual','spec','patch','clinic','area','cls','freq','best','phone','addr','notes'].forEach(function(k){d[k]=$('#f_'+k).value.trim();});d.lat=tmp.lat;d.lng=tmp.lng;d.prods=tmp.prods.slice();}
+  openPanel(isNew?'New doctor':esc(d.name),body,{onClose:function(){if(mm){mm.remove();mm=null;}},mount:function(b){
+    try{mm=L.map('dmap',{zoomControl:true}).setView(tmp.lat?[tmp.lat,tmp.lng]:(LAST?[LAST.lat,LAST.lng]:[22.6,78.9]),tmp.lat||LAST?16:5);tiles(mm);if(tmp.lat)mk=L.marker([tmp.lat,tmp.lng],{icon:pin(((patch(d.patch)||{}).color)||'#a3164a','')}).addTo(mm);
+      mm.on('click',function(e){setLoc(e.latlng.lat,e.latlng.lng);});setTimeout(function(){mm&&mm.invalidateSize();},250);}catch(e){}
+    $('#f_spec').onchange=function(){d.spec=this.value;};
+    b.onclick=function(e){var t=e.target.closest('button,[data-v]');if(!t)return;var i;
+      if(t.hasAttribute('data-v')){grab();closePanel();visitPanel(t.getAttribute('data-v'));return;}
+      if(t.id==='padd')pickProduct(function(pid){if(tmp.prods.indexOf(pid)<0)tmp.prods.push(pid);$('#dprods').innerHTML=prodRows();});
+      else if(t.id==='psug'){suggest({spec:$('#f_spec').value}).forEach(function(pid){if(tmp.prods.indexOf(pid)<0)tmp.prods.push(pid);});$('#dprods').innerHTML=prodRows();}
+      else if(t.hasAttribute('data-pu')){i=+t.getAttribute('data-pu');if(i>0){var x=tmp.prods.splice(i,1)[0];tmp.prods.splice(i-1,0,x);}$('#dprods').innerHTML=prodRows();}
+      else if(t.hasAttribute('data-px')){tmp.prods.splice(+t.getAttribute('data-px'),1);$('#dprods').innerHTML=prodRows();}
+      else if(t.id==='lme')getLoc(function(l){if(l){setLoc(l.lat,l.lng);if(mm)mm.setView([l.lat,l.lng],17);toast('Location set (±'+Math.round(l.acc)+' m)');}});
+      else if(t.id==='dsave'){grab();if(!d.name)return toast('Enter the doctor’s name');if(isNew)S.doctors.push(d);save(true);closePanel();rerender();}
+      else if(t.id==='dcall'){grab();save(true);closePanel();startVisit(d.id);}
+      else if(t.id==='ddel')ask('Delete '+d.name+'? Their call history is kept in reports.','Delete',function(){S.doctors=S.doctors.filter(function(x){return x!==d;});Object.keys(S.plans).forEach(function(k){S.plans[k].docs=(S.plans[k].docs||[]).filter(function(x){return x!==d.id;});});save(true);closePanel();rerender();},true);};}});}
+
+/* =========================================================
+   MEDICALS (chemists)
+   ========================================================= */
+function vMedicals(m){var h='<div class="top"><div><div class="mut sm">'+S.chemists.length+' stores</div><h1>Medical stores</h1></div><span class="sp"></span><button class="btn p" id="cnew">+ Add medical</button></div>';
+  if(!S.chemists.length)h+='<div class="empty">Add chemists and medical stores near your doctors. Record which of your products they stock and mark visits from the Today screen.</div>';
+  h+='<div class="list">'+S.chemists.slice().sort(function(a,b){return a.name.localeCompare(b.name);}).map(function(c){var last=S.cvisits.filter(function(x){return x.chem===c.id;}).sort(function(a,b){return b.t-a.t;})[0];
+    return '<div class="item" data-chem="'+c.id+'"><div class="num" style="border-radius:8px;background:'+((patch(c.patch)||{}).color||'var(--bg2)')+';color:#fff;font-size:12px">Rx</div><div style="flex:1"><div class="nm">'+esc(c.name)+(c.lat?'':' <span class="chip" style="color:var(--amber)">no location</span>')+'</div><div class="meta">'+esc(c.addr||'')+'</div><div class="meta">'+(c.stock&&c.stock.length?c.stock.length+' of our products stocked':'Stock not recorded')+(last?' · visited '+niceDate(last.date):'')+'</div></div>'+patchChip(c.patch)+'</div>';}).join('')+'</div>';
+  m.innerHTML=h;$('#cnew').onclick=function(){chemPanel(null);};m.onclick=function(e){var t=e.target.closest('[data-chem]');if(t)chemPanel(t.getAttribute('data-chem'));};}
+function chemPanel(id){var c=id?chem(id):{id:uid(),name:'',owner:'',phone:'',addr:'',patch:'',lat:null,lng:null,stock:[],notes:''},isNew=!id,tmp={lat:c.lat,lng:c.lng,stock:(c.stock||[]).slice()},mm=null,mk=null;
+  var body='<div class="grid2"><label class="f">Store name<input id="c_name" value="'+esc(c.name)+'"></label><label class="f">Owner / contact<input id="c_owner" value="'+esc(c.owner)+'"></label>'+
+    '<label class="f">Phone<input id="c_phone" type="tel" value="'+esc(c.phone)+'"></label><label class="f">Patch<select id="c_patch"><option value="">— none —</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===c.patch?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label></div>'+
+    '<label class="f" style="margin-top:10px">Address<textarea id="c_addr" style="min-height:60px">'+esc(c.addr)+'</textarea></label><label class="f" style="margin-top:10px">Notes<textarea id="c_notes">'+esc(c.notes)+'</textarea></label>'+
+    '<div class="sec">Our products in stock · tap to toggle</div><div class="row" id="cstock" style="gap:6px">'+prods().map(function(p){var on=tmp.stock.indexOf(p.id)>=0;return '<button class="btn s'+(on?' t':'')+'" data-s="'+p.id+'">'+esc(p.name)+'</button>';}).join('')+'</div>'+
+    '<div class="sec">Location</div><div class="row"><span class="sm" id="clocs">'+(tmp.lat?tmp.lat.toFixed(5)+', '+tmp.lng.toFixed(5):'Not set. Tap the map or use your location.')+'</span><span class="sp"></span><button class="btn s" id="clme">Use my location</button>'+(tmp.lat?'<a class="btn s" href="'+navUrl(tmp)+'" target="_blank" rel="noopener">Maps</a>':'')+'</div><div class="mini-map" id="cmap"></div>'+
+    '<div class="row" style="margin-top:18px"><button class="btn p" id="csave">Save</button>'+(isNew?'':'<button class="btn d" id="cdel">Delete</button>')+'</div>';
+  function setLoc(lat,lng){tmp.lat=lat;tmp.lng=lng;$('#clocs').textContent=lat.toFixed(5)+', '+lng.toFixed(5);if(mm){if(mk)mk.setLatLng([lat,lng]);else mk=L.marker([lat,lng],{icon:pin('#0b7f7a','Rx',true)}).addTo(mm);}}
+  openPanel(isNew?'New medical store':esc(c.name),body,{onClose:function(){if(mm){mm.remove();mm=null;}},mount:function(b){
+    try{mm=L.map('cmap').setView(tmp.lat?[tmp.lat,tmp.lng]:(LAST?[LAST.lat,LAST.lng]:[22.6,78.9]),tmp.lat||LAST?16:5);tiles(mm);if(tmp.lat)mk=L.marker([tmp.lat,tmp.lng],{icon:pin('#0b7f7a','Rx',true)}).addTo(mm);mm.on('click',function(e){setLoc(e.latlng.lat,e.latlng.lng);});setTimeout(function(){mm&&mm.invalidateSize();},250);}catch(e){}
+    b.onclick=function(e){var t=e.target.closest('button');if(!t)return;
+      if(t.hasAttribute('data-s')){var pid=t.getAttribute('data-s'),k=tmp.stock.indexOf(pid);if(k>=0)tmp.stock.splice(k,1);else tmp.stock.push(pid);t.classList.toggle('t',k<0);}
+      else if(t.id==='clme')getLoc(function(l){if(l){setLoc(l.lat,l.lng);if(mm)mm.setView([l.lat,l.lng],17);}});
+      else if(t.id==='csave'){['name','owner','phone','patch','addr','notes'].forEach(function(k){c[k]=$('#c_'+k).value.trim();});if(!c.name)return toast('Enter the store name');c.lat=tmp.lat;c.lng=tmp.lng;c.stock=tmp.stock;if(isNew)S.chemists.push(c);save(true);closePanel();rerender();}
+      else if(t.id==='cdel')ask('Delete '+c.name+'?','Delete',function(){S.chemists=S.chemists.filter(function(x){return x!==c;});save(true);closePanel();rerender();},true);};}});}
+
+/* =========================================================
+   PRODUCTS
+   ========================================================= */
+var pf='',pq='';
+function vProducts(m){var cnt={};S.visits.forEach(function(v){v.prods.forEach(function(p){cnt[p]=(cnt[p]||0)+1;});});
+  var a=prods().filter(function(p){return (!pf||(p.tags||[]).indexOf(pf)>=0)&&(p.name+' '+p.comp+' '+p.use).toLowerCase().indexOf(pq)>=0;});
+  var h='<div class="top"><div><div class="mut sm">'+prods().length+' products · VA-2</div><h1>Products</h1></div><span class="sp"></span><button class="btn s" id="pall">Show full VA</button><button class="btn p" id="pnew">+ Add product</button></div>'+
+    '<div class="row" style="margin-bottom:12px"><input id="pq" placeholder="Search brand, molecule or use" value="'+esc(pq)+'" style="flex:2;min-width:200px"><select id="pf" style="flex:1;min-width:160px"><option value="">For all specialties</option>'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===pf?' selected':'')+'>For '+s[1]+'</option>';}).join('')+'</select></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">'+a.map(function(p){return '<div class="card" data-p="'+p.id+'" style="padding:0;overflow:hidden;cursor:pointer">'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="'+esc(p.name)+'" loading="lazy" style="width:100%;aspect-ratio:1.54;object-fit:cover;display:block;border-bottom:1px solid var(--line)">':'<div style="aspect-ratio:1.54;background:var(--bg2);display:grid;place-items:center;font-weight:800;font-size:22px;color:var(--wine2)">'+esc(p.name)+'</div>')+
+      '<div style="padding:10px 12px"><b>'+esc(p.name)+'</b><div class="sm mut" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(p.comp)+'</div><div class="row" style="margin-top:6px;gap:5px"><span class="chip">'+esc(p.use||'')+'</span>'+(cnt[p.id]?'<span class="chip" style="color:var(--teal)">detailed '+cnt[p.id]+'×</span>':'')+(p.custom?'<button class="btn s" data-pe="'+p.id+'">Edit</button>':'')+'</div></div></div>';}).join('')+'</div>';
+  m.innerHTML=h;
+  $('#pq').oninput=function(){pq=this.value.toLowerCase();var p=this.selectionStart;render();var i=$('#pq');i.focus();try{i.setSelectionRange(p,p);}catch(e){}};
+  $('#pf').onchange=function(){pf=this.value;render();};$('#pnew').onclick=function(){productPanel(null);};
+  $('#pall').onclick=function(){var all=[];for(var i=1;i<=61;i++)all.push({id:'va'+i,name:'Page '+i,comp:'',pages:[i]});viewer(all,0,null);};
+  m.onclick=function(e){var t=e.target.closest('[data-pe]');if(t){e.stopPropagation();return productPanel(t.getAttribute('data-pe'));}t=e.target.closest('[data-p]');if(t)viewer([prod(t.getAttribute('data-p'))],0,null);};}
+function productPanel(id){var p=id?prod(id):{id:'c'+uid(),name:'',comp:'',use:'',pages:[],tags:[],custom:true,img:''},isNew=!id,img=p.img;
+  openPanel(isNew?'New product':esc(p.name),'<label class="f">Brand name<input id="x_name" value="'+esc(p.name)+'"></label><label class="f" style="margin-top:10px">Composition<input id="x_comp" value="'+esc(p.comp)+'"></label><label class="f" style="margin-top:10px">Indication / use<input id="x_use" value="'+esc(p.use)+'"></label>'+
+    '<div class="sec">Suggest for specialties</div><div class="row" id="xtags" style="gap:6px">'+SPECS.map(function(s){var on=p.tags.indexOf(s[0])>=0;return '<button class="btn s'+(on?' t':'')+'" data-tg="'+s[0]+'">'+s[1]+'</button>';}).join('')+'</div>'+
+    '<div class="sec">Visual aid image (photo or screenshot)</div><input type="file" id="x_img" accept="image/*"><div id="x_prev" style="margin-top:8px">'+(img?'<img src="'+img+'" style="max-width:100%;border-radius:10px" alt="">':'')+'</div>'+
+    '<div class="row" style="margin-top:18px"><button class="btn p" id="xsave">Save</button>'+(isNew?'':'<button class="btn d" id="xdel">Delete</button>')+'</div>',
+    {mount:function(b){var tags=p.tags.slice();
+      $('#x_img').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var W=Math.min(1400,im.width),H=Math.round(im.height*W/im.width),c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0,W,H);img=c.toDataURL('image/jpeg',.72);$('#x_prev').innerHTML='<img src="'+img+'" style="max-width:100%;border-radius:10px" alt="">';};im.src=r.result;};r.readAsDataURL(f);};
+      b.onclick=function(e){var t=e.target.closest('button');if(!t)return;
+        if(t.hasAttribute('data-tg')){var g=t.getAttribute('data-tg'),k=tags.indexOf(g);if(k>=0)tags.splice(k,1);else tags.push(g);t.classList.toggle('t',k<0);}
+        else if(t.id==='xsave'){p.name=$('#x_name').value.trim();if(!p.name)return toast('Enter a brand name');p.comp=$('#x_comp').value.trim();p.use=$('#x_use').value.trim();p.tags=tags;p.img=img;if(isNew)S.prodx.push(p);save(true);closePanel();rerender();}
+        else if(t.id==='xdel')ask('Delete '+p.name+'?','Delete',function(){S.prodx=S.prodx.filter(function(x){return x!==p;});save(true);closePanel();rerender();},true);};}});}
+
+/* =========================================================
+   MAP
+   ========================================================= */
+function tiles(mp){L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mp);}
+function pin(color,label,square){return L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-14],html:'<div style="width:30px;height:30px;border-radius:'+(square?'8px':'50%')+';background:'+color+';border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);color:#fff;font:700 12px/24px -apple-system,sans-serif;text-align:center">'+esc(label)+'</div>'});}
+var mapDate=today(),mapShow={d:true,c:true,r:true},mapPatch='';
+function vMap(m){var vs=dayVisits(mapDate).filter(function(v){return v.tout;}).sort(function(a,b){return a.tin-b.tin;}),tr=S.tracks[mapDate]||[],day=S.days[mapDate]||{};
+  m.style.padding='0';
+  m.innerHTML='<div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;height:100%" id="mg"><div id="bigmap" style="height:100%;min-height:420px"></div>'+
+   '<div style="overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px 30px;border-left:1px solid var(--line)"><h1 style="font-size:24px">Map &amp; route</h1>'+
+   '<label class="f" style="margin-top:12px">Route for day<input type="date" id="mdate" value="'+mapDate+'"></label>'+
+   '<label class="f" style="margin-top:10px">Patch<select id="mpatch"><option value="">All patches</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===mapPatch?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></label>'+
+   '<div class="seg" style="margin-top:10px" id="mseg"><button data-k="d" class="'+(mapShow.d?'on':'')+'">Doctors</button><button data-k="c" class="'+(mapShow.c?'on':'')+'">Medicals</button><button data-k="r" class="'+(mapShow.r?'on':'')+'">Route</button></div>'+
+   '<div class="kpis" style="margin-top:14px;grid-template-columns:1fr 1fr"><div class="kpi"><b>'+km(tr).toFixed(1)+'</b><span>km travelled</span></div><div class="kpi"><b>'+vs.length+'</b><span>calls</span></div>'+
+   '<div class="kpi"><b>'+(day.start?tm(day.start):'–')+'</b><span>day start</span></div><div class="kpi"><b>'+(day.end?tm(day.end):(day.on?'live':'–'))+'</b><span>day end</span></div></div>'+
+   '<button class="btn s" id="mme" style="width:100%;margin-bottom:12px">Show my location</button>'+
+   '<div class="sec">Calls on '+niceDate(mapDate)+'</div><div class="list" id="mlist">'+(vs.length?vs.map(function(v,i){var d=doc(v.doc)||{name:'(deleted)'};return '<div class="item" data-fly="'+(v.loc?v.loc.join(','):(d.lat?d.lat+','+d.lng:''))+'" style="padding:9px 11px"><div class="num" style="background:var(--teal);color:#fff">'+(i+1)+'</div><div style="flex:1"><div class="nm" style="font-size:14.5px">'+esc(d.name)+'</div><div class="meta">'+tm(v.tin)+'–'+tm(v.tout)+'</div></div><span class="dur">'+dur(v.tout-v.tin)+'</span></div>';}).join(''):'<div class="empty" style="padding:16px">No calls recorded.</div>')+'</div>'+
+   (S.patches.length?'<div class="sec">Patches</div>'+S.patches.map(function(p){return '<div class="row sm" style="margin:4px 0"><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)+'</div>';}).join(''):'')+
+   '<p class="sm mut">Map tiles need internet. Tap a pin for address, average call time and directions.</p></div></div>';
+  if(window.matchMedia('(max-width:820px)').matches){$('#mg').style.gridTemplateColumns='minmax(0,1fr)';$('#mg').style.gridTemplateRows='55vh auto';$('#mg').style.height='auto';}
+  var pts=[];MAP=L.map('bigmap');tiles(MAP);
+  function pop(d){var st=docStats(d.id);return '<b>'+esc(d.name)+'</b><br>'+esc(specName(d.spec))+(d.clinic?' · '+esc(d.clinic):'')+'<br><span style="color:#666">'+esc(d.addr||d.area||'')+'</span><br>'+(st.n?st.n+' calls · avg <b>'+dur(st.avg)+'</b> · last '+niceDate(st.last.date):'Not met yet')+(d.best?'<br>Best time: '+esc(d.best):'')+'<br><a href="'+navUrl(d)+'" target="_blank" rel="noopener">Apple Maps</a> · <a href="'+gUrl(d)+'" target="_blank" rel="noopener">Google Maps</a> · <a href="#" data-od="'+d.id+'">Open</a>';}
+  if(mapShow.d)S.doctors.forEach(function(d){if(!d.lat||(mapPatch&&d.patch!==mapPatch))return;var c=(patch(d.patch)||{}).color||'#a3164a';L.marker([d.lat,d.lng],{icon:pin(c,(d.name.replace(/^dr\.?\s*/i,'')[0]||'?').toUpperCase())}).addTo(MAP).bindPopup(pop(d));pts.push([d.lat,d.lng]);});
+  if(mapShow.c)S.chemists.forEach(function(c){if(!c.lat||(mapPatch&&c.patch!==mapPatch))return;L.marker([c.lat,c.lng],{icon:pin('#0b7f7a','Rx',true)}).addTo(MAP).bindPopup('<b>'+esc(c.name)+'</b><br>'+esc(c.addr||'')+'<br><a href="'+navUrl(c)+'" target="_blank" rel="noopener">Directions</a>');pts.push([c.lat,c.lng]);});
+  if(mapShow.r){if(tr.length>1){var ll=tr.map(function(p){return [p[0],p[1]];});L.polyline(ll,{color:'#a3164a',weight:5,opacity:.85}).addTo(MAP);L.circleMarker(ll[0],{radius:7,color:'#fff',weight:3,fillColor:'#0b7f7a',fillOpacity:1}).addTo(MAP).bindPopup('Start '+tm(tr[0][2]));L.circleMarker(ll[ll.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#c26a00',fillOpacity:1}).addTo(MAP).bindPopup('Last point '+tm(tr[tr.length-1][2]));pts=pts.concat(ll);}
+    vs.forEach(function(v,i){var d=doc(v.doc),loc=v.loc||(d&&d.lat?[d.lat,d.lng]:null);if(!loc)return;L.marker(loc,{icon:pin('#1c1a1d',String(i+1)),zIndexOffset:500}).addTo(MAP).bindPopup('<b>'+(i+1)+'. '+esc(d?d.name:'')+'</b><br>'+tm(v.tin)+'–'+tm(v.tout)+' · <b>'+dur(v.tout-v.tin)+'</b><br>Detailed: '+esc(v.prods.map(function(p){return (prod(p)||{}).name;}).join(', ')||'—'));pts.push(loc);});}
+  if(pts.length)MAP.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(LAST)MAP.setView([LAST.lat,LAST.lng],14);else MAP.setView([22.6,78.9],5);
+  setTimeout(function(){MAP&&MAP.invalidateSize();},200);
+  MAP.on('popupopen',function(e){var a=e.popup.getElement().querySelector('[data-od]');if(a)a.onclick=function(ev){ev.preventDefault();doctorPanel(a.getAttribute('data-od'));};});
+  $('#mdate').onchange=function(){if(this.value){mapDate=this.value;render();}};$('#mpatch').onchange=function(){mapPatch=this.value;render();};
+  $('#mseg').onclick=function(e){var b=e.target.closest('button');if(!b)return;var k=b.getAttribute('data-k');mapShow[k]=!mapShow[k];render();};
+  $('#mme').onclick=function(){getLoc(function(l){if(!l||!MAP)return;L.circleMarker([l.lat,l.lng],{radius:9,color:'#fff',weight:3,fillColor:'#2f5fb3',fillOpacity:1}).addTo(MAP).bindPopup('You (±'+Math.round(l.acc)+' m)').openPopup();MAP.setView([l.lat,l.lng],16);});};
+  $('#mlist').onclick=function(e){var t=e.target.closest('[data-fly]');if(t&&t.getAttribute('data-fly')&&MAP){var p=t.getAttribute('data-fly').split(',');MAP.setView([+p[0],+p[1]],17);}};}
+var _render=render;render=function(){$('#main').style.padding='';_render();};
+
+/* =========================================================
+   REPORTS
+   ========================================================= */
+var rFrom=today().slice(0,8)+'01',rTo=today(),rTab='doc';
+function vReports(m){var vs=S.visits.filter(function(v){return v.tout&&v.date>=rFrom&&v.date<=rTo;}),tot=0,docsMet={},kmT=0,fdays=0;
+  vs.forEach(function(v){tot+=v.tout-v.tin;docsMet[v.doc]=1;});
+  for(var d=rFrom;d<=rTo;d=addDays(d,1)){kmT+=km(S.tracks[d]);if(dayVisits(d).some(function(v){return v.tout;}))fdays++;if(d>'2100')break;}
+  var h='<div class="top"><div><div class="mut sm">Reports</div><h1>Call analysis</h1></div><span class="sp"></span><label class="f">From<input type="date" id="rf" value="'+rFrom+'"></label><label class="f">To<input type="date" id="rt" value="'+rTo+'"></label></div>'+
+   '<div class="kpis"><div class="kpi"><b>'+vs.length+'</b><span>Calls</span></div><div class="kpi"><b>'+Object.keys(docsMet).length+'<span style="font-size:15px;color:var(--mut)"> / '+S.doctors.length+'</span></b><span>Doctors covered</span></div><div class="kpi"><b>'+(vs.length?dur(tot/vs.length):'–')+'</b><span>Avg call time</span></div><div class="kpi"><b>'+dur(tot)+'</b><span>Total with doctors</span></div><div class="kpi"><b>'+kmT.toFixed(0)+'</b><span>km travelled</span></div><div class="kpi"><b>'+fdays+'</b><span>Field days</span></div></div>'+
+   '<div class="row" style="margin-bottom:12px"><div class="seg" id="rseg">'+[['doc','By doctor'],['prod','By product'],['day','By day'],['miss','Missed / due']].map(function(t){return '<button data-t="'+t[0]+'" class="'+(t[0]===rTab?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div><span class="sp"></span><button class="btn s" id="rcsv">Download CSV</button></div>';
+  var rows=[],head=[];
+  if(rTab==='doc'){head=['Doctor','Specialty','Patch','Calls','Total time','Avg time','Last call','Products detailed'];
+    var g={};vs.forEach(function(v){(g[v.doc]=g[v.doc]||[]).push(v);});
+    rows=Object.keys(g).map(function(id){var a=g[id],t=0,pc={};a.forEach(function(v){t+=v.tout-v.tin;v.prods.forEach(function(p){pc[p]=(pc[p]||0)+1;});});var d=doc(id)||{name:'(deleted)',spec:''};
+      return [d.name,d.spec,(patch(d.patch)||{}).name||'',a.length,{v:t,t:dur(t)},{v:t/a.length,t:dur(t/a.length)},niceDate(a.map(function(v){return v.date;}).sort().pop()),Object.keys(pc).map(function(p){return ((prod(p)||{}).name||p)+(pc[p]>1?' ×'+pc[p]:'');}).join(', ')];}).sort(function(a,b){return b[4].v-a[4].v;});}
+  else if(rTab==='prod'){head=['Product','Times detailed','Doctors','Specialties reached'];var pg={};vs.forEach(function(v){var d=doc(v.doc)||{};v.prods.forEach(function(p){var o=pg[p]||(pg[p]={n:0,d:{},s:{}});o.n++;o.d[v.doc]=1;if(d.spec)o.s[d.spec]=1;});});
+    rows=Object.keys(pg).map(function(p){return [(prod(p)||{}).name||p,pg[p].n,Object.keys(pg[p].d).length,Object.keys(pg[p].s).join(', ')];}).sort(function(a,b){return b[1]-a[1];});}
+  else if(rTab==='day'){head=['Date','Patch','Planned','Met','Coverage','Time with doctors','Day start','Day end','km'];
+    for(var x=rTo;x>=rFrom;x=addDays(x,-1)){var pl=planOf(x),dv=dayVisits(x).filter(function(v){return v.tout;}),dk=km(S.tracks[x]),dy=S.days[x]||{};if(!pl&&!dv.length&&!dk)continue;var tt=0;dv.forEach(function(v){tt+=v.tout-v.tin;});var met={};dv.forEach(function(v){met[v.doc]=1;});var np=pl&&pl.docs?pl.docs.length:0;
+      rows.push([niceDate(x),pl?((patch(pl.patch)||{}).name||(pl.type!=='field'?pl.type:'')):'',np,Object.keys(met).length,np?Math.round(Object.keys(met).length/np*100)+'%':'–',dur(tt),dy.start?tm(dy.start):'',dy.end?tm(dy.end):'',dk.toFixed(1)]);if(x<'2000')break;}}
+  else{head=['Doctor','Specialty','Class','Patch','Last met','Days since','Due'];
+    rows=S.doctors.map(function(d){var st=docStats(d.id),due=dueIn(d);return [d.name,d.spec,d.cls||'',(patch(d.patch)||{}).name||'',st.last?niceDate(st.last.date):'Never',st.last?daysAgo(st.last.date):'',due===-1?'Not met yet':due<0?'Overdue '+(-due)+'d':'in '+due+'d',due===-1?-1e9:due];}).sort(function(a,b){return a[7]-b[7];}).map(function(r){return r.slice(0,7);});}
+  var numCol=function(i){return rows.length&&(typeof rows[0][i]==='number'||(rows[0][i]&&rows[0][i].t));};
+  h+=rows.length?'<div class="scroll card" style="padding:0"><table><thead><tr>'+head.map(function(c,i){return '<th'+(numCol(i)?' class="r"':'')+'>'+c+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c,i){return '<td'+(numCol(i)?' class="r"':'')+'>'+esc(c&&c.t!==undefined?c.t:c)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'<div class="empty">No calls in this period yet.</div>';
+  m.innerHTML=h;
+  $('#rf').onchange=function(){if(this.value){rFrom=this.value;render();}};$('#rt').onchange=function(){if(this.value){rTo=this.value;render();}};
+  $('#rseg').onclick=function(e){var b=e.target.closest('button');if(b){rTab=b.getAttribute('data-t');render();}};
+  $('#rcsv').onclick=function(){var q=function(s){s=String(s&&s.t!==undefined?s.t:s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};download('detaildesk-'+rTab+'-'+rFrom+'-to-'+rTo+'.csv',[head].concat(rows).map(function(r){return r.map(q).join(',');}).join('\n'),'text/csv');};}
+function download(name,text,type){var b=new Blob([text],{type:type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
+
+/* =========================================================
+   SETTINGS
+   ========================================================= */
+function vSettings(m){var size=0;try{size=(localStorage.getItem(KEY)||'').length;}catch(e){}
+  var tn=0;Object.keys(S.tracks).forEach(function(k){tn+=S.tracks[k].length;});
+  m.innerHTML='<div class="top"><div><div class="mut sm">Settings</div><h1>Profile &amp; data</h1></div></div>'+
+   '<div class="card" style="max-width:720px"><div class="grid2"><label class="f">Your name<input id="s_name" value="'+esc(S.me.name)+'"></label><label class="f">Headquarters<input id="s_hq" value="'+esc(S.me.hq)+'"></label></div>'+
+   '<label class="row" style="margin-top:14px;cursor:pointer"><input type="checkbox" id="s_aw" style="width:24px;min-height:24px"'+(S.me.awake?' checked':'')+'> Keep the screen on while the app is open (helps route tracking)</label>'+
+   '<button class="btn p" id="ssave" style="margin-top:12px">Save</button></div>'+
+   '<h2 style="margin-top:24px">Backup</h2><div class="card" style="max-width:720px"><p class="sm" style="margin-top:0">Everything stays on this iPad only. Download a backup every week and keep it in Files. You can restore it here, or move it to a new device.</p>'+
+   '<div class="row"><button class="btn t" id="sexp">Download backup</button><label class="btn" style="position:relative;overflow:hidden">Restore backup<input type="file" id="simp" accept=".json,application/json" style="position:absolute;inset:0;opacity:0"></label></div>'+
+   '<p class="sm mut">'+S.doctors.length+' doctors · '+S.chemists.length+' medicals · '+S.visits.length+' calls · '+tn+' route points · '+(size/1024).toFixed(0)+' KB used of about 5,000 KB</p>'+
+   '<div class="row"><button class="btn s" id="sold">Delete routes older than 60 days</button><button class="btn s d" id="sreset">Erase all data</button>'+(S.doctors.length?'':'<button class="btn s" id="sdemo">Load sample data</button>')+'</div></div>'+
+   '<h2 style="margin-top:24px">Install on iPad</h2><div class="card" style="max-width:720px"><ol class="sm" style="margin:0;padding-left:20px"><li>Open this app’s link in Safari.</li><li>Tap Share › <b>Add to Home Screen</b>. Open it from the home-screen icon from then on: it works offline and keeps its own data.</li><li>Allow Location when asked. For route tracking keep the app open during field work; iPadOS pauses location when the screen locks or you switch apps.</li><li>A Wi-Fi-only iPad finds location from nearby Wi-Fi, so routes are rough. A Cellular iPad has GPS and gives accurate routes.</li></ol></div>';
+  $('#ssave').onclick=function(){S.me.name=$('#s_name').value.trim();S.me.hq=$('#s_hq').value.trim();S.me.awake=$('#s_aw').checked;save(true);wake();toast('Saved');};
+  $('#sexp').onclick=function(){download('detaildesk-backup-'+today()+'.json',JSON.stringify(S),'application/json');};
+  $('#simp').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o||!o.doctors)throw 0;ask('Replace all data on this iPad with this backup ('+o.doctors.length+' doctors, '+(o.visits||[]).length+' calls)?','Restore',function(){var b=blank();for(var k in o)b[k]=o[k];S=b;save(true);toast('Backup restored');render();},true);}catch(e){toast('That file is not a DetailDesk backup');}};r.readAsText(f);};
+  $('#sold').onclick=function(){var cut=addDays(today(),-60),n=0;Object.keys(S.tracks).forEach(function(k){if(k<cut){delete S.tracks[k];n++;}});save(true);toast('Removed '+n+' old route'+(n===1?'':'s'));render();};
+  $('#sreset').onclick=function(){ask('Erase every doctor, plan, call and route on this iPad? Download a backup first.','Erase all',function(){S=blank();save(true);stopWatch();render();},true);};
+  if($('#sdemo'))$('#sdemo').onclick=loadDemo;}
+
+/* ---------- sample data ---------- */
+function loadDemo(){var base=LAST?[LAST.lat,LAST.lng]:[23.2599,77.4126];
+  var P=[{id:uid(),name:'MP Nagar',color:COLORS[0],days:'Mon & Thu'},{id:uid(),name:'New Market',color:COLORS[1],days:'Tue & Fri'},{id:uid(),name:'Kolar Road',color:COLORS[3],days:'Wed & Sat'}];
+  var D=[['Dr. A. Sharma','MBBS, MD','PHY','Sharma Clinic','B',0],['Dr. R. Verma','MBBS','GP','Verma Clinic','A',0],['Dr. S. Khan','MS (OBG)','GYN','City Women’s Hospital','A',0],['Dr. P. Jain','MS (Ortho)','ORTHO','Jain Bone & Joint','B',1],['Dr. N. Gupta','MD, DM','CARD','Heart Care Centre','A',1],['Dr. K. Mishra','MBBS, DDM','DIAB','Sugar Care Clinic','B',1],['Dr. V. Patel','MS (ENT)','ENT','Patel ENT Clinic','C',2],['Dr. M. Singh','MBBS','GP','Singh Polyclinic','B',2]];
+  var docs=D.map(function(r,i){var a=Math.random()*6.28,dist=.004+.01*Math.random(),o=[[0,0],[.025,.01],[-.02,.025]][r[5]];var d={id:uid(),name:r[0],qual:r[1],spec:r[2],clinic:r[3],cls:r[4],area:P[r[5]].name,addr:r[3]+', '+P[r[5]].name,patch:P[r[5]].id,phone:'',freq:'',best:'11 am – 1 pm',notes:'',lat:base[0]+o[0]+Math.cos(a)*dist,lng:base[1]+o[1]+Math.sin(a)*dist,prods:[]};d.prods=suggest(d).slice(0,4);return d;});
+  var C=[{id:uid(),name:'Shree Medicals',owner:'',phone:'',addr:'Near bus stand, '+P[0].name,patch:P[0].id,lat:base[0]+.003,lng:base[1]-.002,stock:['acidlow-dsr','dhpl-650'],notes:''}];
+  S.patches=S.patches.concat(P);S.doctors=S.doctors.concat(docs);S.chemists=S.chemists.concat(C);
+  var t=today(),y=addDays(t,-1);S.plans[t]={type:'field',patch:P[0].id,docs:docs.filter(function(d){return d.patch===P[0].id;}).map(function(d){return d.id;}),meds:[C[0].id]};
+  S.plans[y]={type:'field',patch:P[1].id,docs:docs.filter(function(d){return d.patch===P[1].id;}).map(function(d){return d.id;}),meds:[]};
+  var start=pdate(y);start.setHours(10,5);var tt=start.getTime(),tr=[],last=[base[0]+.024,base[1]+.008];
+  docs.filter(function(d){return d.patch===P[1].id;}).forEach(function(d,i){for(var k=0;k<8;k++){tr.push([last[0]+(d.lat-last[0])*k/8+(Math.random()-.5)*.0006,last[1]+(d.lng-last[1])*k/8+(Math.random()-.5)*.0006,tt]);tt+=90000;}last=[d.lat,d.lng];var len=(6+Math.round(Math.random()*12))*60000;
+    S.visits.push({id:uid(),doc:d.id,date:y,tin:tt,tout:tt+len,loc:[d.lat,d.lng],planned:d.prods.slice(),prods:d.prods.slice(0,3),samples:'',fb:['Will prescribe','Positive','Neutral'][i%3],notes:'',next:addDays(y,15)});tt+=len+20*60000;});
+  tr.push([last[0],last[1],tt]);S.tracks[y]=tr;S.days[y]={start:start.getTime(),end:tt+600000,on:false};
+  save(true);toast('Sample data loaded. Yesterday has a sample route; delete it any time in Settings.');render();}
+
+/* ---------- boot ---------- */
+if(S.days[today()]&&S.days[today()].on)startWatch();
+Object.keys(S.days).forEach(function(k){if(k<today()&&S.days[k].on){S.days[k].on=false;if(!S.days[k].end)S.days[k].end=S.days[k].start;}});
+wake();route();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
