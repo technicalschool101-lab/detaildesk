@@ -122,12 +122,46 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #vw .vb{display:flex;gap:10px;align-items:center;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
 #vw .vb .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
 #vw .vb .btn.t{background:#0b7f7a;border-color:#0b7f7a}
+#vpen{position:fixed;z-index:2100;display:none;touch-action:none;cursor:crosshair}
+#vw .vb .btn.t{background:#ff2f6d;border-color:#ff2f6d}
+.moa{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);background:radial-gradient(120% 90% at 30% 40%,#16243b 0%,#0b1422 70%);border-radius:10px;overflow:hidden;color:#eef3fb;text-align:left}
+.moa-stage{position:relative;min-height:0;touch-action:none}
+.moa-pn{overflow-y:auto;padding:18px 18px 14px;display:flex;flex-direction:column;gap:10px;border-left:1px solid rgba(255,255,255,.08);-webkit-overflow-scrolling:touch}
+.moa-k{font-size:12.5px;color:#9fb4d6;font-weight:600}
+.moa h2{font-size:26px;line-height:1.1;margin:0;color:#fff}
+.moa-comp{font-size:13.5px;color:#b8c6dd;line-height:1.35}
+.moa-st{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:st}
+.moa-st li{counter-increment:st;position:relative;padding:9px 10px 11px 40px;border-radius:11px;background:rgba(255,255,255,.04);font-size:14.5px;line-height:1.35;color:#9fb0c9;cursor:pointer;transition:background .25s,color .25s}
+.moa-st li::before{content:counter(st);position:absolute;left:10px;top:9px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.moa-st li.dn{color:#c9d5e8}.moa-st li.dn::before{background:#3fd9c6;color:#0b1422}
+.moa-st li.on{background:rgba(255,92,138,.16);color:#fff;font-weight:600}.moa-st li.on::before{background:#ff5c8a}
+.moa-st li b{position:absolute;left:40px;right:10px;bottom:4px;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;display:none}.moa-st li.on b{display:block}
+.moa-st li i{display:block;height:100%;width:0;background:#ff5c8a}
+.moa-lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:#c9d5e8}.moa-lg span{display:inline-flex;align-items:center;gap:6px}.moa-lg i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.moa-ctl{display:flex;gap:8px}.moa-ctl button{flex:1;min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font-weight:600;font-size:14px}
+.moa-uses div{font-size:12.5px;color:#9fb4d6;font-weight:600;margin-bottom:5px}.moa-uses span{display:inline-block;margin:0 5px 5px 0;padding:4px 10px;border-radius:99px;background:rgba(63,217,198,.14);color:#bff3ec;font-size:12.5px;font-weight:600}
+.moa-note{font-size:11.5px;color:#7f90ab;margin-top:auto}
+@media (max-aspect-ratio:1/1){.moa{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}.moa-pn{border-left:0;border-top:1px solid rgba(255,255,255,.08)}}
+.co{width:100%;height:100%;background:#fff;color:#1c1a1d;border-radius:10px;overflow:hidden;position:relative;display:grid;place-items:center;text-align:center}
+.co-band{position:absolute;left:0;right:0;top:0;height:16%;background:linear-gradient(90deg,#7a0f35,#a3164a)}
+.co-in{position:relative;padding:4% 6%;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:900px;width:100%}
+.co-logo{max-width:min(300px,50%);max-height:150px;object-fit:contain;background:#fff;border-radius:18px;padding:10px 16px;box-shadow:0 6px 24px rgba(60,10,30,.15)}
+.co-ph{width:130px;height:130px;display:grid;place-items:center;font-size:44px;font-weight:800;color:#fff;background:#a3164a;border-radius:28px}
+.co h1{font-size:clamp(28px,4.4vw,48px);line-height:1.05;margin:6px 0 0;color:#7a0f35}
+.co-tag{font-size:19px;margin:0;color:#4a3a42;font-style:italic}.co-meta{font-size:15px;color:#6b6468}.co-tip{font-size:14px;color:#c26a00;margin:0}
+.co-row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.co-rep{display:flex;flex-direction:column;gap:1px;padding:10px 18px;border:1px solid #eadde2;border-radius:14px;min-width:220px}.co-rep small{font-size:12px;color:#8a7d83;font-weight:600}.co-rep b{font-size:18px}.co-rep span{font-size:13.5px;color:#6b6468}
+.co-ag{margin-top:6px;width:100%}.co-ag small{display:block;font-size:12.5px;color:#8a7d83;font-weight:700;margin-bottom:6px}.co-ag>div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.co-ag button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #eadde2;border-radius:12px;background:#fff;padding:6px;width:118px;cursor:pointer}.co-ag img{width:104px;height:66px;object-fit:cover;border-radius:7px}.co-ag span{font-size:13px;font-weight:700;color:#7a0f35}
 </style>
 <div id="vw"><div class="vt" id="vtabs"></div><div id="vs"></div>
-<div class="vb"><button class="btn" id="vclose">Close</button><span id="vinfo" class="sm" style="opacity:.75"></span><span class="sp"></span><button class="btn" id="vwprev" aria-label="Previous page">‹ Prev</button><button class="btn" id="vwnext" aria-label="Next page">Next ›</button></div></div>
+<div class="vb"><button class="btn" id="vclose">Close</button><span id="vinfo" class="sm" style="opacity:.75"></span><span class="sp"></span><button class="btn" id="vpenb" aria-label="Draw on slide">✎ Pen</button><button class="btn" id="vpenc">Clear</button><button class="btn" id="vwprev" aria-label="Previous page">‹ Prev</button><button class="btn" id="vwnext" aria-label="Next page">Next ›</button></div></div>
 
+<canvas id="vpen"></canvas>
 <script src="products.js"></script>
 <script src="lib/leaflet.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="moa.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

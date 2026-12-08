@@ -206,7 +206,7 @@ function startVisit(docId){if(S.active){var a=visit(S.active);if(a&&!a.tout){toa
   var v={id:uid(),doc:docId,date:today(),tin:Date.now(),tout:null,loc:null,planned:planned,prods:[],samples:'',fb:'',notes:'',next:addDays(today(),+dc.freq||freqOf(dc.cls))};
   S.visits.push(v);S.active=v.id;save(true);
   var dd=S.days[today()];if(!dd||!dd.on){var x=S.days[today()]||(S.days[today()]={});if(!x.start)x.start=Date.now();x.on=true;startWatch();}
-  getLoc(function(l){if(l){v.loc=[l.lat,l.lng];if(!dc.lat){dc.lat=l.lat;dc.lng=l.lng;toast('Saved this spot as '+dc.name+'’s location');}save();}});
+  getLoc(function(l){if(l){v.loc=[l.lat,l.lng];if(!dc.lat){dc.lat=l.lat;dc.lng=l.lng;toast('Saved this spot as '+dc.name+'’s location');}save();}},true);
   visitPanel(v.id);}
 function visitPanel(vid){var v=visit(vid);if(!v)return;var dc=doc(v.doc)||{name:'?'};
   function body(){var list=v.planned.slice();v.prods.forEach(function(p){if(list.indexOf(p)<0)list.push(p);});
@@ -225,7 +225,7 @@ function visitPanel(vid){var v=visit(vid);if(!v)return;var dc=doc(v.doc)||{name:
   function grab(){var a=$('#vs1');if(!a)return;v.samples=a.value;v.fb=$('#vfb').value;v.notes=$('#vnotes').value;v.next=$('#vnext').value;}
   function mount(b){b.onclick=function(e){var t=e.target.closest('button');if(!t)return;grab();var list=v.planned.slice();v.prods.forEach(function(p){if(list.indexOf(p)<0)list.push(p);});
       if(t.id==='vdetail'){viewer(list.map(prod).filter(Boolean),0,v);return;}
-      if(t.hasAttribute('data-show')){viewer(list.map(prod).filter(Boolean),+t.getAttribute('data-show'),v);return;}
+      if(t.hasAttribute('data-show')){viewer(list.map(prod).filter(Boolean),+t.getAttribute('data-show'),v,{jump:true});return;}
       if(t.hasAttribute('data-tick')){var id=t.getAttribute('data-tick'),k=v.prods.indexOf(id);if(k>=0)v.prods.splice(k,1);else v.prods.push(id);save();refresh();return;}
       if(t.hasAttribute('data-rm')){var r=t.getAttribute('data-rm');v.planned=v.planned.filter(function(x){return x!==r;});v.prods=v.prods.filter(function(x){return x!==r;});save();refresh();return;}
       if(t.id==='vadd'){pickProduct(function(pid){if(v.planned.indexOf(pid)<0)v.planned.push(pid);save();refresh();});return;}
@@ -238,26 +238,60 @@ function visitPanel(vid){var v=visit(vid);if(!v)return;var dc=doc(v.doc)||{name:
 var VREFRESH=null;
 
 /* ---------- VA viewer ---------- */
-function viewer(list,start,v){var slides=[];list.forEach(function(p){if(p.pages&&p.pages.length)p.pages.forEach(function(pg){slides.push({p:p,src:'va/'+pad(pg)+'.jpg',pg:pg});});else slides.push({p:p,src:p.img||'',pg:0});});
-  if(!slides.length)return;var first=0;for(var i=0;i<slides.length;i++)if(slides[i].p===list[start]){first=i;break;}
-  var vw=$('#vw'),vs=$('#vs');
-  $('#vtabs').innerHTML=list.map(function(p,i){return '<button data-j="'+i+'" class="'+(v&&v.prods.indexOf(p.id)>=0?'dn':'')+'">'+esc(p.name)+'</button>';}).join('');
-  vs.innerHTML=slides.map(function(s){return '<div>'+(s.src?'<img src="'+esc(s.src)+'" alt="'+esc(s.p.name)+' visual aid" loading="lazy" decoding="async">':'<div class="txt"><h1>'+esc(s.p.name)+'</h1><p>'+esc(s.p.comp)+'</p><p class="mut">'+esc(s.p.use||'')+'</p></div>')+'</div>';}).join('');
-  vw.classList.add('on');var idx=-1,timerT=null;
+function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&&window.MOA;
+  if(v||opt.co)slides.push({kind:'co',p:null});
+  list.forEach(function(p){var pages=p.pages&&p.pages.length?p.pages:[];
+    if(pages.length)slides.push({kind:'img',p:p,src:'va/'+pad(pages[0])+'.jpg',pg:pages[0]});else slides.push({kind:p.img?'img':'txt',p:p,src:p.img||''});
+    if(useMoa&&MOA.has(p.id))slides.push({kind:'moa',p:p});
+    pages.slice(1).forEach(function(pg){slides.push({kind:'img',p:p,src:'va/'+pad(pg)+'.jpg',pg:pg});});});
+  if(!slides.length)return;var first=0;if(opt.jump||!slides[0].kind||slides[0].kind!=='co'){for(var i=0;i<slides.length;i++)if(slides[i].p&&slides[i].p===list[start]){first=i;break;}}
+  var vw=$('#vw'),vs=$('#vs'),hasCo=slides[0].kind==='co';
+  $('#vtabs').innerHTML=(hasCo?'<button data-j="co">'+esc(S.me.coName||'Company')+'</button>':'')+list.map(function(p,i){return '<button data-j="'+i+'" class="'+(v&&v.prods.indexOf(p.id)>=0?'dn':'')+'">'+esc(p.name)+'</button>';}).join('');
+  vs.innerHTML=slides.map(function(s,i){if(s.kind==='co')return '<div>'+coSlide(list,v)+'</div>';if(s.kind==='moa')return '<div>'+moaSlide(s.p)+'</div>';
+    return '<div>'+(s.src?'<img src="'+esc(s.src)+'" alt="'+esc(s.p.name)+' visual aid" loading="lazy" decoding="async">':'<div class="txt"><h1>'+esc(s.p.name)+'</h1><p>'+esc(s.p.comp)+'</p><p class="mut">'+esc(s.p.use||'')+'</p></div>')+'</div>';}).join('');
+  vw.classList.add('on');var idx=-1,timerT=null,pen=$('#vpen'),pctx=pen.getContext('2d'),penOn=false,drawing=null;
   function show(i){var el=vs.children[i];if(el)vs.scrollTo({left:el.offsetLeft,behavior:'auto'});}
-  function onIdx(){var i=Math.round(vs.scrollLeft/Math.max(1,vs.clientWidth));if(i===idx)return;idx=i;var s=slides[i];if(!s)return;
-    $('#vinfo').textContent=s.p.name+(s.pg?' · VA page '+s.pg:'')+' · '+(i+1)+'/'+slides.length;
-    $$('#vtabs button').forEach(function(b){b.classList.toggle('on',list[+b.getAttribute('data-j')]===s.p);});
+  function clearPen(){pctx.clearRect(0,0,pen.width,pen.height);}
+  function sizePen(){var r=vs.getBoundingClientRect(),dpr=window.devicePixelRatio||1;pen.style.left=r.left+'px';pen.style.top=r.top+'px';pen.style.width=r.width+'px';pen.style.height=r.height+'px';pen.width=r.width*dpr;pen.height=r.height*dpr;pctx.setTransform(dpr,0,0,dpr,0,0);pctx.lineCap=pctx.lineJoin='round';pctx.lineWidth=5;pctx.strokeStyle='#ff2f6d';}
+  function setPen(on){penOn=on;pen.style.display=on?'block':'none';$('#vpenb').classList.toggle('t',on);if(on)sizePen();else clearPen();}
+  pen.onpointerdown=function(e){drawing=[e.offsetX,e.offsetY];try{pen.setPointerCapture(e.pointerId);}catch(x){}};
+  pen.onpointermove=function(e){if(!drawing)return;pctx.beginPath();pctx.moveTo(drawing[0],drawing[1]);pctx.lineTo(e.offsetX,e.offsetY);pctx.stroke();drawing=[e.offsetX,e.offsetY];};
+  pen.onpointerup=pen.onpointercancel=function(){drawing=null;};
+  $('#vpenb').onclick=function(){setPen(!penOn);};$('#vpenc').onclick=clearPen;
+  function onIdx(){var i=Math.round(vs.scrollLeft/Math.max(1,vs.clientWidth));if(i===idx)return;idx=i;var s=slides[i];if(!s)return;clearPen();
+    $('#vinfo').textContent=(s.kind==='co'?(S.me.coName||'Company'):s.p.name+(s.kind==='moa'?' · mode of action':s.pg?' · VA page '+s.pg:''))+' · '+(i+1)+'/'+slides.length;
+    $$('#vtabs button').forEach(function(b){var j=b.getAttribute('data-j');b.classList.toggle('on',j==='co'?s.kind==='co':list[+j]===s.p);});
     var on=$('#vtabs button.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'});
-    clearTimeout(timerT);if(v)timerT=setTimeout(function(){if(v.prods.indexOf(s.p.id)<0){v.prods.push(s.p.id);if(v.planned.indexOf(s.p.id)<0)v.planned.push(s.p.id);save();if(on)on.classList.add('dn');}},2500);}
+    if(window.MOA){if(s.kind==='moa'){var el=vs.children[i],stg=el.querySelector('.moa-stage'),lis=$$('.moa-st li',el),pb=el.querySelector('[data-mplay]');
+        MOA.mount(stg,s.p.id,{onStep:function(k){lis.forEach(function(li,j){li.classList.toggle('on',j===k);li.classList.toggle('dn',j<k);});},onProg:function(f){var a=el.querySelector('.moa-st li.on i');if(a)a.style.width=(f*100).toFixed(1)+'%';}});
+        if(pb)pb.textContent='Pause';}else MOA.unmount();}
+    clearTimeout(timerT);if(v&&s.p)timerT=setTimeout(function(){if(v.prods.indexOf(s.p.id)<0){v.prods.push(s.p.id);if(v.planned.indexOf(s.p.id)<0)v.planned.push(s.p.id);save();if(on)on.classList.add('dn');}},2500);}
   vs.onscroll=function(){clearTimeout(vs._t);vs._t=setTimeout(onIdx,80);};
-  $('#vtabs').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=list[+b.getAttribute('data-j')];for(var i=0;i<slides.length;i++)if(slides[i].p===p){show(i);break;}};
+  vs.onclick=function(e){var b=e.target.closest('[data-s],[data-mplay],[data-mprev],[data-mnext],[data-goto]');if(!b||!window.MOA)return;var el=b.closest('.moa'),cur=$$('.moa-st li',el||vs).findIndex(function(li){return li.classList.contains('on');}),n=$$('.moa-st li',el||vs).length;
+    if(b.hasAttribute('data-goto')){var j=+b.getAttribute('data-goto');for(var q=0;q<slides.length;q++)if(slides[q].p===list[j]){show(q);break;}return;}
+    if(b.hasAttribute('data-s'))MOA.go(+b.getAttribute('data-s'));else if(b.hasAttribute('data-mprev'))MOA.go(Math.max(0,cur-1));else if(b.hasAttribute('data-mnext'))MOA.go(Math.min(n-1,cur+1));
+    else{var pl=MOA.toggle();b.textContent=pl?'Pause':'Play';}};
+  $('#vtabs').onclick=function(e){var b=e.target.closest('button');if(!b)return;var j=b.getAttribute('data-j');if(j==='co')return show(0);var p=list[+j];for(var i=0;i<slides.length;i++)if(slides[i].p===p){show(i);break;}};
   $('#vwprev').onclick=function(){show(Math.max(0,idx-1));};$('#vwnext').onclick=function(){show(Math.min(slides.length-1,idx+1));};
   $('#vclose').onclick=close;
   function key(e){if(e.key==='ArrowRight')$('#vwnext').click();else if(e.key==='ArrowLeft')$('#vwprev').click();else if(e.key==='Escape')close();}
-  document.addEventListener('keydown',key);
-  function close(){clearTimeout(timerT);vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
+  document.addEventListener('keydown',key);window.addEventListener('resize',onRs);function onRs(){if(penOn)sizePen();}
+  function close(){clearTimeout(timerT);setPen(false);if(window.MOA)MOA.unmount();vw.classList.remove('on');vs.innerHTML='';document.removeEventListener('keydown',key);window.removeEventListener('resize',onRs);if(v&&VREFRESH&&$('#ov').classList.contains('on'))VREFRESH();}
   requestAnimationFrame(function(){show(first);setTimeout(onIdx,60);});}
+function moaSlide(p){var d=MOA.data(p.id);return '<div class="moa"><div class="moa-stage"></div><div class="moa-pn"><div class="moa-k">Mode of action · drag the model to rotate</div><h2>'+esc(p.name)+'</h2><div class="moa-comp">'+esc(p.comp)+'</div>'+
+  '<ol class="moa-st">'+d.steps.map(function(t,i){return '<li data-s="'+i+'"><span>'+esc(t)+'</span><b><i></i></b></li>';}).join('')+'</ol>'+
+  '<div class="moa-lg">'+MOA.legend(p.id).map(function(l){return '<span><i style="background:'+l[0]+'"></i>'+esc(l[1])+'</span>';}).join('')+'</div>'+
+  '<div class="moa-ctl"><button data-mprev aria-label="Previous step">‹ Step</button><button data-mplay>Pause</button><button data-mnext aria-label="Next step">Step ›</button></div>'+
+  '<div class="moa-uses"><div>Where it’s used</div>'+d.uses.map(function(u){return '<span>'+esc(u)+'</span>';}).join('')+'</div>'+
+  '<div class="moa-note">Simplified illustration of the mechanism. Refer to the full prescribing information.</div></div></div>';}
+function coSlide(list,v){var me=S.me,dc=v?doc(v.doc):null,has=!!(me.coName||me.logo);
+  return '<div class="co"><div class="co-band"></div><div class="co-in">'+(me.logo?'<img class="co-logo" src="'+me.logo+'" alt="Company logo">':'<div class="co-logo co-ph">'+esc((me.coName||'Your company').split(/\s+/).map(function(w){return w[0];}).join('').slice(0,3).toUpperCase())+'</div>')+
+    '<h1>'+esc(me.coName||'Your company name')+'</h1>'+(me.coTag?'<p class="co-tag">'+esc(me.coTag)+'</p>':'')+
+    '<div class="co-meta">'+esc([me.coDiv,me.coWeb,me.coAddr].filter(Boolean).join('  ·  '))+'</div>'+
+    (has?'':'<p class="co-tip">Add your company logo and details in Settings › Company slide.</p>')+
+    '<div class="co-row"><div class="co-rep"><small>Presented by</small><b>'+esc(me.name||'Your name')+'</b><span>'+esc([me.hq,me.phone].filter(Boolean).join(' · '))+'</span></div>'+
+    (dc?'<div class="co-rep"><small>For</small><b>'+esc(dc.name)+'</b><span>'+esc([dc.qual,dc.clinic].filter(Boolean).join(' · '))+'</span></div>':'')+'</div>'+
+    (list.length?'<div class="co-ag"><small>Today’s discussion</small><div>'+list.map(function(p,j){return '<button data-goto="'+j+'">'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="">':'')+'<span>'+esc(p.name)+'</span></button>';}).join('')+'</div></div>':'')+'</div></div>';}
 
 /* ---------- pickers ---------- */
 function pickDoctor(cb,exclude,cancel){var q='',picked=false;exclude=exclude||[];
@@ -549,12 +583,26 @@ function vSettings(m){var size=0;try{size=(localStorage.getItem(KEY)||'').length
    '<div class="card" style="max-width:720px"><div class="grid2"><label class="f">Your name<input id="s_name" value="'+esc(S.me.name)+'"></label><label class="f">Headquarters<input id="s_hq" value="'+esc(S.me.hq)+'"></label></div>'+
    '<label class="row" style="margin-top:14px;cursor:pointer"><input type="checkbox" id="s_aw" style="width:24px;min-height:24px"'+(S.me.awake?' checked':'')+'> Keep the screen on while the app is open (helps route tracking)</label>'+
    '<button class="btn p" id="ssave" style="margin-top:12px">Save</button></div>'+
+   '<h2 style="margin-top:24px">Company slide</h2><div class="card" style="max-width:720px"><p class="sm" style="margin-top:0">Shown first whenever you open the VA during a doctor call.</p>'+
+   '<div class="row" style="align-items:flex-start"><div id="s_logo" style="width:150px;height:96px;border:1.5px dashed var(--line);border-radius:12px;display:grid;place-items:center;overflow:hidden;background:#fff">'+(S.me.logo?'<img src="'+S.me.logo+'" alt="Logo" style="max-width:100%;max-height:100%;object-fit:contain">':'<span class="sm mut">No logo</span>')+'</div>'+
+   '<div style="display:flex;flex-direction:column;gap:8px"><label class="btn s" style="position:relative;overflow:hidden">Choose logo image<input type="file" id="s_logof" accept="image/*" style="position:absolute;inset:0;opacity:0"></label>'+(S.me.logo?'<button class="btn s d" id="s_logox">Remove logo</button>':'')+'</div></div>'+
+   '<div class="grid2" style="margin-top:12px"><label class="f">Company name<input id="s_co" value="'+esc(S.me.coName||'')+'"></label><label class="f">Tagline<input id="s_tag" value="'+esc(S.me.coTag||'')+'"></label>'+
+   '<label class="f">Division<input id="s_div" value="'+esc(S.me.coDiv||'')+'"></label><label class="f">Website<input id="s_web" value="'+esc(S.me.coWeb||'')+'"></label>'+
+   '<label class="f">Address / city<input id="s_addr" value="'+esc(S.me.coAddr||'')+'"></label><label class="f">Your phone<input id="s_ph" type="tel" value="'+esc(S.me.phone||'')+'"></label></div>'+
+   '<label class="row" style="margin-top:14px;cursor:pointer"><input type="checkbox" id="s_moa" style="width:24px;min-height:24px"'+(S.me.moaOff?'':' checked')+'> Show the 3D mode-of-action slide after each product’s first VA page</label>'+
+   '<div class="row" style="margin-top:12px"><button class="btn p" id="scos">Save</button><button class="btn" id="scop">Preview company slide</button></div></div>'+
    '<h2 style="margin-top:24px">Backup</h2><div class="card" style="max-width:720px"><p class="sm" style="margin-top:0">Everything stays on this iPad only. Download a backup every week and keep it in Files. You can restore it here, or move it to a new device.</p>'+
    '<div class="row"><button class="btn t" id="sexp">Download backup</button><label class="btn" style="position:relative;overflow:hidden">Restore backup<input type="file" id="simp" accept=".json,application/json" style="position:absolute;inset:0;opacity:0"></label></div>'+
    '<p class="sm mut">'+S.doctors.length+' doctors · '+S.chemists.length+' medicals · '+S.visits.length+' calls · '+tn+' route points · '+(size/1024).toFixed(0)+' KB used of about 5,000 KB</p>'+
    '<div class="row"><button class="btn s" id="sold">Delete routes older than 60 days</button><button class="btn s d" id="sreset">Erase all data</button>'+(S.doctors.length?'':'<button class="btn s" id="sdemo">Load sample data</button>')+'</div></div>'+
    '<h2 style="margin-top:24px">Install on iPad</h2><div class="card" style="max-width:720px"><ol class="sm" style="margin:0;padding-left:20px"><li>Open this app’s link in Safari.</li><li>Tap Share › <b>Add to Home Screen</b>. Open it from the home-screen icon from then on: it works offline and keeps its own data.</li><li>Allow Location when asked. For route tracking keep the app open during field work; iPadOS pauses location when the screen locks or you switch apps.</li><li>A Wi-Fi-only iPad finds location from nearby Wi-Fi, so routes are rough. A Cellular iPad has GPS and gives accurate routes.</li></ol></div>';
   $('#ssave').onclick=function(){S.me.name=$('#s_name').value.trim();S.me.hq=$('#s_hq').value.trim();S.me.awake=$('#s_aw').checked;save(true);wake();toast('Saved');};
+  function coSave(){S.me.coName=$('#s_co').value.trim();S.me.coTag=$('#s_tag').value.trim();S.me.coDiv=$('#s_div').value.trim();S.me.coWeb=$('#s_web').value.trim();S.me.coAddr=$('#s_addr').value.trim();S.me.phone=$('#s_ph').value.trim();S.me.moaOff=!$('#s_moa').checked;save(true);}
+  $('#scos').onclick=function(){coSave();toast('Company slide saved');};
+  $('#scop').onclick=function(){coSave();var demo=prods().slice(0,3);viewer(demo,0,null,{co:true});};
+  if($('#s_logox'))$('#s_logox').onclick=function(){S.me.logo='';save(true);render();};
+  $('#s_logof').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var W=Math.min(640,im.width),H=Math.round(im.height*W/im.width),c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0,W,H);
+    var png=c.toDataURL('image/png');S.me.logo=png.length<450000?png:c.toDataURL('image/jpeg',.85);coSave();toast('Logo saved');render();};im.src=r.result;};r.readAsDataURL(f);};
   $('#sexp').onclick=function(){download('detaildesk-backup-'+today()+'.json',JSON.stringify(S),'application/json');};
   $('#simp').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o||!o.doctors)throw 0;ask('Replace all data on this iPad with this backup ('+o.doctors.length+' doctors, '+(o.visits||[]).length+' calls)?','Restore',function(){var b=blank();for(var k in o)b[k]=o[k];S=b;save(true);toast('Backup restored');render();},true);}catch(e){toast('That file is not a DetailDesk backup');}};r.readAsText(f);};
   $('#sold').onclick=function(){var cut=addDays(today(),-60),n=0;Object.keys(S.tracks).forEach(function(k){if(k<cut){delete S.tracks[k];n++;}});save(true);toast('Removed '+n+' old route'+(n===1?'':'s'));render();};
