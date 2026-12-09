@@ -37,7 +37,7 @@ function html(p){var d=deck(p.id);if(!d)return '';var R=window.REFS||{};
   var refs=[],rmap={};ing.forEach(function(x){x.r.forEach(function(k){if(R[k]&&!rmap[k]){rmap[k]=refs.length+1;refs.push(k);}});});
   var parts=String(p.comp||'').split(/\s*\+\s*|,\s*/).filter(function(s){return s.trim();});
   var end=0.9+n*LANE;
-  var h='<div class="ex" style="--n:'+n+'"><div class="ex-hd"><div class="ex-tt"><h2>'+esc(p.name)+'</h2><span>'+esc(p.use||'')+'</span></div><div class="ex-cp">'+parts.map(function(s,i){return '<i style="animation-delay:'+(0.15+i*.12).toFixed(2)+'s">'+esc(s.trim())+'</i>';}).join('')+'</div><button data-share="'+esc(p.id)+'" class="ex-wa" aria-label="Share on WhatsApp">WhatsApp</button></div>'+
+  var h='<div class="ex'+(n>=5?' ex-dense':'')+'" style="--n:'+n+'"><div class="ex-hd"><div class="ex-tt"><h2>'+esc(p.name)+'</h2><span>'+esc(p.use||'')+'</span></div><div class="ex-cp">'+parts.map(function(s,i){return '<i style="animation-delay:'+(0.15+i*.12).toFixed(2)+'s">'+esc(s.trim())+'</i>';}).join('')+'</div><button data-share="'+esc(p.id)+'" class="ex-wa" aria-label="Share on WhatsApp">WhatsApp</button></div>'+
    '<div class="ex-mn"><div class="ex-bd"><img src="anat/base_'+set+'.webp" alt="">'+orgs.map(function(o){var k=LAY[set].indexOf(o)>=0?o:'vessel',first=0;ing.some(function(x,i){if((x.o==='blood'?'vessel':x.o)===o){first=i;return true;}});
        return '<img class="ex-hl" src="anat/hl_'+set+'_'+k+'.webp" alt="'+esc(ON[o]||o)+'" style="animation-delay:'+(0.9+first*LANE).toFixed(2)+'s,'+(1.5+first*LANE).toFixed(2)+'s">';}).join('')+
      '<div class="ex-ol">'+orgs.map(function(o){return '<b>'+esc(ON[o]||o)+'</b>';}).join('')+'</div></div>'+
