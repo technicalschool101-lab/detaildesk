@@ -241,15 +241,15 @@ var VREFRESH=null;
 /* ---------- VA viewer ---------- */
 window.DDviewer=function(){return viewer.apply(null,arguments);};
 function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&&window.EXPL;
-  if(v||opt.co)slides.push({kind:'co',p:null});
+  if(v||opt.co){slides.push({kind:'brand',p:null});slides.push({kind:'co',p:null});}
   var seenPg={},DUPPG={6:4,39:21};
   list.forEach(function(p){var pages=[];(p.pages||[]).forEach(function(g){g=DUPPG[g]||g;if(pages.indexOf(g)<0&&!seenPg[g])pages.push(g);});pages.forEach(function(g){seenPg[g]=1;});
     if(pages.length)slides.push({kind:'img',p:p,src:'va/'+pad(pages[0])+'.jpg',pg:pages[0],all:pages,vi:0});else if(!(p.pages||[]).length)slides.push({kind:p.img?'img':'txt',p:p,src:p.img||''});
     if(useMoa&&EXPL.has(p.id))slides.push({kind:'moa',p:p});});
-  if(!slides.length)return;var first=0;if(opt.jump||!slides[0].kind||slides[0].kind!=='co'){for(var i=0;i<slides.length;i++)if(slides[i].p&&slides[i].p===list[start]){first=i;break;}}
-  var vw=$('#vw'),vs=$('#vs'),hasCo=slides[0].kind==='co';
+  if(!slides.length)return;var first=0;if(opt.jump||!slides[0].kind||slides[0].kind!=='brand'){for(var i=0;i<slides.length;i++)if(slides[i].p&&slides[i].p===list[start]){first=i;break;}}
+  var vw=$('#vw'),vs=$('#vs'),hasCo=slides[0].kind==='brand';
   $('#vtabs').innerHTML=(hasCo?'<button data-j="co">'+esc(S.me.coName||'Company')+'</button>':'')+list.map(function(p,i){return '<button data-j="'+i+'" class="'+(v&&v.prods.indexOf(p.id)>=0?'dn':'')+'">'+esc(p.name)+'</button>';}).join('');
-  vs.innerHTML=slides.map(function(s,i){if(s.kind==='co')return '<div>'+coSlide(list,v)+'</div>';if(s.kind==='moa')return '<div class="exs">'+EXPL.html(s.p)+'</div>';
+  vs.innerHTML=slides.map(function(s,i){if(s.kind==='brand')return '<div>'+brandSlide(list)+'</div>';if(s.kind==='co')return '<div>'+coSlide(list,v)+'</div>';if(s.kind==='moa')return '<div class="exs">'+EXPL.html(s.p)+'</div>';
     if(s.pg)return '<div>'+vaHtml(s)+'</div>';
     return '<div>'+(s.src?'<img src="'+esc(s.src)+'" alt="'+esc(s.p.name)+' visual aid" loading="lazy" decoding="async">':'<div class="txt"><h1>'+esc(s.p.name)+'</h1><p>'+esc(s.p.comp)+'</p><p class="mut">'+esc(s.p.use||'')+'</p></div>')+'</div>';}).join('');
   vw.classList.add('on');var idx=-1,timerT=null,pen=$('#vpen'),pctx=pen.getContext('2d'),penOn=false,drawing=null;
@@ -262,8 +262,8 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
   pen.onpointerup=pen.onpointercancel=function(){drawing=null;};
   $('#vpenb').onclick=function(){setPen(!penOn);};$('#vpenc').onclick=clearPen;
   function onIdx(){var i=Math.round(vs.scrollLeft/Math.max(1,vs.clientWidth));if(i===idx)return;idx=i;var s=slides[i];if(!s)return;clearPen();
-    $('#vinfo').textContent=(s.kind==='co'?(S.me.coName||'Company'):s.p.name+(s.kind==='moa'?' · mode of action':s.pg?' · VA page '+s.pg:''))+' · '+(i+1)+'/'+slides.length;
-    $$('#vtabs button').forEach(function(b){var j=b.getAttribute('data-j');b.classList.toggle('on',j==='co'?s.kind==='co':list[+j]===s.p);});
+    $('#vinfo').textContent=(s.kind==='brand'?'DHPL – Deepkamal Health Services':s.kind==='co'?(S.me.coName||'Company'):s.p.name+(s.kind==='moa'?' · mode of action':s.pg?' · VA page '+s.pg:''))+' · '+(i+1)+'/'+slides.length;
+    $$('#vtabs button').forEach(function(b){var j=b.getAttribute('data-j');b.classList.toggle('on',j==='co'?(s.kind==='co'||s.kind==='brand'):list[+j]===s.p);});
     var on=$('#vtabs button.on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'center',block:'nearest'});
     vbPlay(vs.children[i]);
     if(window.EXPL){if(s.kind==='moa')EXPL.play(vs.children[i]);else EXPL.stop();}
@@ -342,6 +342,9 @@ function protInfo(el,p,id){var pm=VIEW3D.prot(p.id)||[],row=pm.filter(function(x
   VIEW3D.mountProt(box.querySelector('.moa-stage'),row[0]);
   var tries=0;(function w(){var d=VIEW3D.data();if(d&&d.id===row[0].toUpperCase()){inf.querySelector('.v3-src').innerHTML=esc(d.t)+(d.lig?'<br>Bound molecule: <b>'+esc(d.lig.n)+'</b>'+(d.pkr?' · '+d.pkr+' residues around it':''):'')+'<br>Source: <a href="https://www.rcsb.org/structure/'+d.id+'" target="_blank" rel="noopener">RCSB PDB '+d.id+'</a> · doi:'+esc(d.doi);
       box.querySelector('[data-v3="site"]').hidden=!d.lig;return;}if(++tries<60)setTimeout(w,150);else inf.querySelector('.v3-src').textContent='Structure needs one online visit to download.';})();}
+var BRANDS=[['DHPL-CV',800,128,'dhpl'],['CREATLOG',318,254,'creatlog'],['DEEPOXIME',1278,254,'deepoxime'],['DEEPCHARGE',252,393,'deepcharge'],['DEEPFIX',1347,393,'deepfix'],['DEEP D3 NANO',235,525,'deep-d3'],['REJUDEEP',1361,525,'rejudeep'],['NITRODEEP',296,681,'nitrodeep'],['ROSEDEEP',1302,681,'rosedeep'],['URSODEEP',502,838,'ursodeep'],['DEEPOLIV',1096,838,'deepoliv']];
+function brandSlide(list){return '<div class="brd"><img src="co/brands.jpg" alt="DHPL Deepkamal Health Services Pvt. Ltd. – brand portfolio">'+BRANDS.map(function(b,i){var j=-1;list.some(function(p,k){if(p.id.indexOf(b[3])===0){j=k;return true;}});
+  return '<button class="brd-h'+(j>=0?' in':'')+'" style="left:'+(b[1]/1597*100-13.6).toFixed(2)+'%;top:'+(b[2]/985*100-3.7).toFixed(2)+'%;animation-delay:'+(0.5+i*.12).toFixed(2)+'s"'+(j>=0?' data-goto="'+j+'"':' disabled')+' aria-label="'+b[0]+'"></button>';}).join('')+'</div>';}
 function coSlide(list,v){var me=S.me,dc=v?doc(v.doc):null,has=!!(me.coName||me.logo);
   return '<div class="co"><div class="co-band"></div><div class="co-in">'+(me.logo?'<img class="co-logo" src="'+me.logo+'" alt="Company logo">':'<div class="co-logo co-ph">'+esc((me.coName||'Your company').split(/\s+/).map(function(w){return w[0];}).join('').slice(0,3).toUpperCase())+'</div>')+
     '<h1>'+esc(me.coName||'Your company name')+'</h1>'+(me.coTag?'<p class="co-tag">'+esc(me.coTag)+'</p>':'')+
