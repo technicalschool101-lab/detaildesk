@@ -120,10 +120,10 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #vs img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;background:#fff}
 .vbd{position:relative;aspect-ratio:1500/972;width:min(100%,calc((100dvh - 150px)*1.5432));border-radius:6px;overflow:hidden;background:#fff}
 .vb-plate{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border-radius:0!important}
-.vb-e{position:absolute;display:block;background-repeat:no-repeat;opacity:0;transform:translateY(14px);transition:opacity .55s ease,transform .6s cubic-bezier(.2,.8,.2,1),clip-path .8s ease}
-.vb-e.vb-t{transform:scale(.82)}.vb-e.vb-p{transform:none;clip-path:inset(0 100% 0 0)}
+.vb-e{position:absolute;display:block;background-repeat:no-repeat;opacity:0;transform:translateY(14px);transition:opacity .55s ease,transform .7s cubic-bezier(.2,.8,.2,1),clip-path .9s ease,filter .7s ease;border-radius:3px}
+.vb-e.vb-t{transform:scale(.7);filter:blur(4px)}.vb-e.vb-u{transform:translateX(-40px)}.vb-e.vb-p{transform:scale(.94)}.vb-e.vb-s{transform:none;clip-path:inset(0 100% 0 0)}.vb-e.vb-s.on{box-shadow:0 0 0 2px rgba(255,61,122,.0);animation:vbS 1.6s ease .8s 1}@keyframes vbS{40%{box-shadow:0 0 0 3px rgba(255,61,122,.55)}}.vb-e.vb-t.on{filter:none}
 .vb-e.on{opacity:1;transform:none;clip-path:inset(0 0 0 0)}
-.vb-r{position:absolute;right:10px;bottom:10px;min-height:34px;padding:0 12px;border-radius:99px;border:0;background:rgba(11,20,34,.55);color:#fff;font-size:13px;font-weight:650;opacity:0;transition:opacity .3s}.vbd.done .vb-r{opacity:1}
+.vb-v{position:absolute;left:10px;bottom:10px;min-height:34px;padding:0 12px;border-radius:99px;border:0;background:rgba(255,61,122,.85);color:#fff;font-size:13px;font-weight:750;z-index:3}.vb-r{position:absolute;right:10px;bottom:10px;min-height:34px;padding:0 12px;border-radius:99px;border:0;background:rgba(11,20,34,.55);color:#fff;font-size:13px;font-weight:650;opacity:0;transition:opacity .3s}.vbd.done .vb-r{opacity:1}
 #vs .txt{background:#fff;color:#1c1a1d;border-radius:12px;padding:40px;max-width:760px;text-align:center}
 #vw .vb{display:flex;gap:10px;align-items:center;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
 #vw .vb .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
@@ -168,7 +168,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .og *{transform-box:fill-box;transform-origin:center}.og .o-mem circle{fill:#ffb3c7;opacity:.55}.og .o-mem .t{fill:#ff9ab8;opacity:.25}
 .og .o-rec path{fill:#6f9dff;stroke:#a9c3ff;stroke-width:1.5}.og .o-rec .dot{fill:#0c1424}
 .og .o-lig circle{fill:#ffcf6b}.og .o-pill .a{fill:#ff3d7a}.og .o-pill .b{fill:#fff}.og .o-pill .s{fill:#fff;opacity:.6}
-.og .o-pill{transform:translate(-20px,30px)}
+.og .o-pill{transform:translate(50px,38px);opacity:0}.ex.run .og .o-pill{opacity:1}
 .og .o-lock rect{fill:#ff3d7a}.og .o-lock path{fill:none;stroke:#ff3d7a;stroke-width:2.5}.og .o-lock,.og .o-plus{opacity:0}
 .og .o-plus circle{fill:#2fbf71}.og .o-plus path{stroke:#fff;stroke-width:2.4;stroke-linecap:round}
 .og .o-wave circle{fill:none;stroke:#5fe0a0;stroke-width:2;opacity:0}
@@ -183,24 +183,29 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .og .o-nrv{fill:none;stroke:#e8c44a;stroke-width:4;stroke-linejoin:round}.og .o-zap{fill:#ffef7a;opacity:0}.og .o-cloud circle{fill:#8fd0ff;opacity:0}.og .o-snow path{stroke:#dff4ff;stroke-width:3;stroke-linecap:round}.og .o-snow{opacity:0}
 .og .o-cells rect{fill:rgba(122,168,255,.16);stroke:#7aa8ff;stroke-width:2}.og .o-cells .n{fill:#6f9dff}.og .o-shd{fill:none;stroke:#5fe0a0;stroke-width:5;stroke-dasharray:210;stroke-dashoffset:210}.og .o-ros{fill:#ff3d7a;opacity:0}
 /* object motion (only while running) */
-@keyframes toRec{0%{transform:translate(-20px,30px)}70%{transform:translate(184px,40px) rotate(90deg)}100%{transform:translate(184px,48px) rotate(90deg) scale(.85)}}
+@keyframes toRec{0%{transform:translate(50px,38px)}75%{transform:translate(184px,34px)}100%{transform:translate(184px,46px) scale(.8)}}
 @keyframes atL{0%{transform:translate(-20px,45px)}100%{transform:translate(40px,45px)}}
-@keyframes toPump{0%{transform:translate(-20px,8px)}100%{transform:translate(159px,8px) scale(.8)}}
-@keyframes toAir{0%{transform:translate(-20px,45px)}100%{transform:translate(190px,45px) scale(.7)}}
+@keyframes toPump{0%{transform:translate(50px,38px)}100%{transform:translate(159px,8px) scale(.8)}}
+@keyframes toAir{0%{transform:translate(50px,40px)}100%{transform:translate(190px,45px) scale(.7)}}
 @keyframes ligFall{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:1;transform:translate(-14px,44px)}}
 @keyframes ligBounce{0%{opacity:0;transform:none}20%{opacity:1}55%{transform:translate(-10px,24px)}100%{opacity:0;transform:translate(30px,-6px)}}
 @keyframes ring{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(2.6)}}
-@keyframes shoot{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translateX(136px)}}
+@keyframes shoot{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translateX(60px)}}
 @keyframes burst{to{opacity:0;transform:scale(1.3)}}@keyframes frag{0%{opacity:1}100%{opacity:.55;transform:scale(1.8)}}
 @keyframes drip{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:1;transform:translateY(46px)}}@keyframes dripOff{0%{opacity:0;transform:none}20%{opacity:1}60%{transform:translateY(34px)}100%{opacity:0;transform:translate(26px,18px)}}
 @keyframes gel{to{stroke-dashoffset:0}}
-@keyframes h2o{0%{opacity:0;transform:none}10%{opacity:1}100%{opacity:0;transform:translateX(250px)}}
+@keyframes h2o{0%{opacity:0;transform:none}10%{opacity:1}100%{opacity:0;transform:translateX(165px)}}
 @keyframes split{to{transform:translate(var(--x),var(--y)) scale(.45);opacity:.55}}@keyframes netGo{to{opacity:0}}
 @keyframes widen{to{transform:scale(2.3)}}@keyframes flow{to{stroke-dashoffset:-48}}
-@keyframes nut{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translateX(150px)}}@keyframes fill{to{height:32px;y:30px}}
-@keyframes zap{0%{opacity:1;transform:none}100%{opacity:0;transform:translateX(250px)}}
+@keyframes nut{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translateX(80px)}}@keyframes fill{to{height:32px;y:30px}}
+@keyframes zap{0%{opacity:1;transform:none}100%{opacity:0;transform:translateX(170px)}}
 @keyframes ros{0%{opacity:0;transform:none}20%{opacity:1}60%{transform:translateY(46px)}100%{opacity:0;transform:translate(var(--x),10px) rotate(90deg);fill:#5fe0a0}}
 @keyframes show{to{opacity:1}}@keyframes popi{0%{opacity:0;transform:scale(.4)}70%{opacity:1;transform:scale(1.15)}100%{opacity:1;transform:none}}
+.og .o-mol .bg{fill:rgba(255,255,255,.05);stroke:rgba(143,208,255,.35);stroke-width:1.2}.og .o-mol .fm{fill:#8fb7e8;font:700 8.5px system-ui,sans-serif;text-anchor:middle}
+.og .ion{fill:url(#none);fill:#3d6fd9;stroke:#a9c3ff;stroke-width:1.5}.og .o-mol .hi{fill:#fff;opacity:.25}.og .ic{fill:#fff;font:800 13px system-ui,sans-serif;text-anchor:middle}.og .ic.sm{font-size:6.5px}
+.ex.run .o-mol{animation:molIn .6s ease var(--d) both,molGlow 2.4s ease-in-out calc(var(--d) + .6s) infinite}
+@keyframes molIn{from{opacity:0;transform:translateX(-14px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes molGlow{50%{filter:drop-shadow(0 0 5px rgba(143,208,255,.8))}}
 .ex.run .o-pill.to-rec{animation:toRec 1.2s cubic-bezier(.3,.7,.3,1) calc(var(--d) + .1s) forwards}
 .ex.run .o-pill.at-l{animation:atL .9s ease calc(var(--d) + .1s) forwards}
 .ex.run .o-pill.to-pump{animation:toPump 1s ease calc(var(--d) + .1s) forwards}
@@ -396,7 +401,7 @@ a.btn.off{opacity:.5}
 
 
 <script src="refs.js"></script>
-<script src="moa2d.js"></script><script src="moappt.js"></script><script src="explainer.js"></script>
+<script src="moa2d.js"></script><script src="moappt.js"></script><script src="mol/index.js"></script><script src="explainer.js"></script>
 <script src="va/build.js"></script><script src="app.js"></script>
 </body>
 </html>
