@@ -239,6 +239,7 @@ function visitPanel(vid){var v=visit(vid);if(!v)return;var dc=doc(v.doc)||{name:
 var VREFRESH=null;
 
 /* ---------- VA viewer ---------- */
+window.DDviewer=function(){return viewer.apply(null,arguments);};
 function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&&window.EXPL;
   if(v||opt.co)slides.push({kind:'co',p:null});
   var seenPg={},DUPPG={6:4,39:21};
@@ -285,7 +286,7 @@ function viewer(list,start,v,opt){opt=opt||{};var slides=[],useMoa=!S.me.moaOff&
     var box=sl.querySelector('.moa'),mode=t.getAttribute('data-mode');box.setAttribute('data-mode',mode);$$('.moa-tabs [data-mode]',box).forEach(function(x){x.classList.toggle('on',x===t);});
     var d2=box.querySelector('.moa-2d'),d3=box.querySelector('.moa-3d:not(.moa-x)');if(d2)d2.hidden=mode!=='2d';var dp=box.querySelector('.moa-ppt');if(dp)dp.hidden=mode!=='ppt';d3.hidden=mode!=='3d';$$('.moa-x',box).forEach(function(x){x.hidden=x.getAttribute('data-x')!==mode;});mountMoa(sl,s.p);});
   vs.addEventListener('click',function(e){var b=e.target.closest('.vbd');if(!b)return;var sl=b.closest('#vs>div');
-    if(e.target.closest('[data-vv]')){var k=Array.prototype.indexOf.call(vs.children,sl),s=slides[k];if(s&&s.all){s.vi=((s.vi||0)+1)%s.all.length;s.pg=s.all[s.vi];sl.innerHTML=vaHtml(s);vbPlay(sl);}return;}
+    if(e.target.closest('[data-vv]')){var k=Array.prototype.indexOf.call(vs.children,sl),s=slides[k];if(s&&s.all){e.preventDefault();var x=vs.scrollLeft;s.vi=((s.vi||0)+1)%s.all.length;s.pg=s.all[s.vi];var nb=document.createElement('div');nb.innerHTML=vaHtml(s);b.parentNode.replaceChild(nb.firstChild,b);vs.scrollLeft=x;requestAnimationFrame(function(){vs.scrollLeft=x;show(k);});vbPlay(sl);$('#vinfo').textContent=s.p.name+' · VA page '+s.pg+' · '+(k+1)+'/'+slides.length;}return;}
     if(e.target.closest('[data-vbr]'))vbPlay(sl);else if(!b.classList.contains('done'))vbPlay(sl,true);});
   vs.addEventListener('click',function(e){var t=e.target.closest('[data-v3],.v3-pick');if(!t)return;var sl=t.closest('#vs>div'),i=Array.prototype.indexOf.call(vs.children,sl),s=slides[i];if(!s)return;
     if(t.classList.contains('v3-pick')){$$('.v3-pick',sl).forEach(function(x){x.classList.toggle('on',x===t);});protInfo(sl,s.p,t.getAttribute('data-pdb'));return;}
