@@ -16,7 +16,7 @@ window.CATALOG = [
  ["d-calup-forte","D-Calup Forte","Calcium Citrate Malate, L-Methylfolate, Methylcobalamin, P-5-P, Vit D3, Vit K2-7, Magnesium & Zinc","Bones / osteoporosis",[8,43],"GYN ORTHO PHY GP"],
  ["cazodep-xt","Cazodep-XT","Ferrous Ascorbate 100 mg + Folic Acid 1.5 mg + Elemental Zinc 22.5 mg","Hematinic",[9,44],"GYN GP PHY"],
  ["cazodep-syp","Syp Cazodep Iron Tonic","Iron tonic with Pyridoxine, Nicotinamide, Vit B12, Zinc, Lysine, Folic acid","Anaemia, weakness",[10],"GP PHY GYN PED"],
- ["celiclave-625","Celiclave 625","Amoxicillin 500 mg + Clavulanic Acid 125 mg","Antibiotic",[11],"GP PHY ENT SURG DENT"],
+ ["celiclave-625","DHPL-CV 625","Amoxicillin 500 mg + Clavulanic Acid 125 mg","Antibiotic",[11],"GP PHY ENT SURG DENT"],
  ["deepoxime","Deepoxime","Cefuroxime Axetil 500 mg","Antibiotic",[12],"GP PHY SURG ENT"],
  ["floradeep","Floradeep","Prebiotic & Probiotic Tablets","Gut flora / vaginal flora",[13,40],"GP PHY GYN GASTRO"],
  ["acidlow-dsr","Acidlow DSR","Rabeprazole 20 mg + Domperidone 30 mg (SR)","GERD, dyspepsia",[14],"GP PHY GASTRO ORTHO"],
