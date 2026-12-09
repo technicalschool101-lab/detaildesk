@@ -4,6 +4,7 @@
 var KEY='detaildesk.v1';
 function blank(){return {me:{name:'',hq:'',awake:false},doctors:[],chemists:[],patches:[],plans:{},visits:[],cvisits:[],tracks:{},days:{},prodx:[],active:null,appts:{},updates:[],shares:[]};}
 var S=(function(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object'){var b=blank();for(var k in s)b[k]=s[k];return b;}}catch(e){}return blank();})();
+S.me=S.me||{};if(!S.me.coName||S.me.coName==='Your company name')S.me.coName='Deepkamal Health Services Pvt. Ltd.';if(!S.me.logo)S.me.logo='co/logo.png';
 var saveT=null;
 function save(now){clearTimeout(saveT);var f=function(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Storage is full. Export a backup in Settings and clear old routes.');}};if(now)f();else saveT=setTimeout(f,150);}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
