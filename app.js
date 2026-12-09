@@ -527,10 +527,40 @@ function dayPlanPanel(ds,after){var pl=S.plans[ds]?JSON.parse(JSON.stringify(S.p
    DOCTORS
    ========================================================= */
 var dq='',dpf='',dsf='',dsort='name';
+function nkey(n){return String(n||'').toUpperCase().replace(/\bDR\b\.?/g,'').replace(/[^A-Z]/g,'');}
+function importList(o){var byK={};S.doctors.forEach(function(d){byK[nkey(d.name)]=d;});var add=0,upd=0,vis=0;
+  o.doctors.forEach(function(x){var d=byK[nkey(x.name)];
+    if(!d){d={id:uid(),name:x.name,qual:'',spec:x.spec||'GP',clinic:'',addr:'',area:'',patch:'',phone:'',cls:x.cls||'B',freq:'',best:'',notes:'',lat:null,lng:null,prods:[]};S.doctors.push(d);byK[nkey(x.name)]=d;add++;}else upd++;
+    ['qual','spec','clinic','addr','area','phone','cls','freq','geo','mail'].forEach(function(k){if(x[k]&&!d[k])d[k]=x[k];});
+    if(x.lat&&!d.lat){d.lat=x.lat;d.lng=x.lng;}
+    if(x.sched&&!hasSched(d))d.sched=x.sched;
+    if(x.notes&&(d.notes||'').indexOf(x.notes.split('\n')[0])<0)d.notes=(d.notes?d.notes+'\n':'')+x.notes;
+    if(!d.prods||!d.prods.length)try{d.prods=suggest(d).slice(0,6);}catch(e){}});
+  var cK={};S.chemists.forEach(function(c){cK[nkey(c.name)]=c;});
+  (o.chemists||[]).forEach(function(c){if(cK[nkey(c.name)])return;var n={id:uid(),name:c.name,owner:c.owner||'',phone:c.phone||'',addr:c.addr||'',patch:'',lat:null,lng:null,stock:[],notes:c.notes||''};S.chemists.push(n);cK[nkey(c.name)]=n;});
+  var have={};S.visits.forEach(function(v){have[v.doc+'|'+v.tin]=1;});
+  (o.visits||[]).forEach(function(x){var d=byK[nkey(x.name)];if(!d)return;var p=x.date.split('-'),t=new Date(+p[0],+p[1]-1,+p[2],x.h,x.m).getTime();if(have[d.id+'|'+t])return;have[d.id+'|'+t]=1;
+    S.visits.push({id:uid(),doc:d.id,date:x.date,tin:t,tout:t+10*60000,loc:null,planned:[],prods:[],samples:'',fb:'',notes:'Imported call ('+(o.title||'list')+')',next:'',imp:1});vis++;});
+  save(true);render();
+  var msg=add+' doctors added, '+upd+' updated, '+vis+' past calls imported.';
+  if(o.plan&&o.plan.length){var ym=today().slice(0,7);
+    var d=document.createElement('div');d.className='dlg';d.innerHTML='<div><h3 style="margin:0 0 6px">Imported</h3><p class="sm" style="margin:0 0 12px">'+esc(msg)+'</p><p style="margin:0 0 8px;font-weight:650">Also create day plans from the 24-day work plan?</p><p class="sm mut" style="margin:0 0 10px">Week 1–4 Monday–Saturday of the chosen month get the same doctors as in the plan.</p><label class="f">Month<input type="month" id="pm_m" value="'+ym+'"></label><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-x>Skip</button><button class="btn p" data-ok>Create plans</button></div></div>';
+    document.body.appendChild(d);d.onclick=function(e){if(e.target.hasAttribute('data-ok')){var n=applyPlan(o.plan,$('#pm_m').value,byK);d.remove();toast(n+' days planned');render();}else if(e.target===d||e.target.hasAttribute('data-x'))d.remove();};}
+  else toast(msg);}
+function applyPlan(plan,ym,byK){if(!/^\d{4}-\d{2}$/.test(ym||''))return 0;var y=+ym.slice(0,4),mo=+ym.slice(5,7)-1,first=new Date(y,mo,1),days=0,touched={};
+  var mon=new Date(first);mon.setDate(1-((first.getDay()+6)%7));
+  plan.forEach(function(x){var d=byK[nkey(x.name)];if(!d)return;var dt=new Date(mon);dt.setDate(mon.getDate()+(x.week-1)*7+(x.wd-1));if(dt.getMonth()!==mo){if(x.week>=5)return;dt.setDate(dt.getDate()+7);if(dt.getMonth()!==mo)return;}
+    var ds=dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());var p=S.plans[ds]||(S.plans[ds]={type:'field',patch:'',docs:[],meds:[]});if(p.docs.indexOf(d.id)<0)p.docs.push(d.id);touched[ds]=1;});
+  save(true);return Object.keys(touched).length;}
+var gpsBusy=false;
+function findGps(){if(gpsBusy)return;var L=S.doctors.filter(function(d){return !d.lat&&(d.addr||d.geo);});if(!L.length)return;if(!navigator.onLine)return toast('Needs internet');gpsBusy=true;var i=0,ok=0;toast('Finding '+L.length+' locations… keep the app open');
+  (function next(){if(i>=L.length){gpsBusy=false;save(true);render();toast('Found GPS for '+ok+' of '+L.length+' doctors. Set the rest on the map in each doctor.');return;}
+    var d=L[i++],q=(d.geo||d.addr)+(/aurangabad|sambhaji/i.test(d.geo||d.addr)?'':', '+(d.area||'Aurangabad'))+', Maharashtra, India';
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q='+encodeURIComponent(q.replace(/^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3},?\s*/,''))).then(function(r){return r.json();}).then(function(j){if(j&&j[0]){d.lat=+(+j[0].lat).toFixed(6);d.lng=+(+j[0].lon).toFixed(6);d.gpsApprox=1;ok++;}}).catch(function(){}).then(function(){setTimeout(next,1200);});})();}
 function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===dpf)&&(!dsf||d.spec===dsf)&&(d.name+' '+(d.clinic||'')+' '+(d.area||'')+' '+(d.addr||'')).toLowerCase().indexOf(dq)>=0;});
   var st={};a.forEach(function(d){st[d.id]=docStats(d.id);});
   a.sort(function(x,y){if(dsort==='last'){var lx=st[x.id].last?st[x.id].last.tin:0,ly=st[y.id].last?st[y.id].last.tin:0;return lx-ly;}if(dsort==='time')return st[y.id].avg-st[x.id].avg;return x.name.localeCompare(y.name);});
-  var h='<div class="top"><div><div class="mut sm">'+S.doctors.length+' doctors</div><h1>Doctors</h1></div><span class="sp"></span><button class="btn p" id="dnew">+ Add doctor</button></div>'+
+  var h='<div class="top"><div><div class="mut sm">'+S.doctors.length+' doctors</div><h1>Doctors</h1></div><span class="sp"></span>'+(function(){var n=S.doctors.filter(function(d){return !d.lat&&(d.addr||d.geo);}).length;return n?'<button class="btn" id="dgeo">📍 Find GPS for '+n+'</button>':'';})()+'<label class="btn" style="cursor:pointer">⬆ Import list<input type="file" id="dimp" accept=".json,application/json" hidden></label><button class="btn p" id="dnew">+ Add doctor</button></div>'+
     '<div class="row" style="margin-bottom:12px"><input id="dq" placeholder="Search name, clinic, area" value="'+esc(dq)+'" style="flex:2;min-width:200px">'+
     '<select id="dpf" style="flex:1;min-width:140px"><option value="">All patches</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===dpf?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select>'+
     '<select id="dsf" style="flex:1;min-width:140px"><option value="">All specialties</option>'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===dsf?' selected':'')+'>'+s[1]+'</option>';}).join('')+'</select>'+
@@ -546,6 +576,8 @@ function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===
   $('#dq').oninput=function(){dq=this.value.toLowerCase();var p=this.selectionStart;render();var i=$('#dq');i.focus();try{i.setSelectionRange(p,p);}catch(e){}};
   $('#dpf').onchange=function(){dpf=this.value;render();};$('#dsf').onchange=function(){dsf=this.value;render();};$('#dsort').onchange=function(){dsort=this.value;render();};
   $('#dnew').onclick=function(){doctorPanel(null);};if($('#demo'))$('#demo').onclick=loadDemo;
+  $('#dimp').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o||o.type!=='detaildesk-import'||!o.doctors)throw 0;importList(o);}catch(e){toast('That file is not a DetailDesk doctor list');}};r.readAsText(f);};
+  if($('#dgeo'))$('#dgeo').onclick=findGps;
   m.onclick=function(e){var t=e.target.closest('[data-doc]');if(t)doctorPanel(t.getAttribute('data-doc'));};}
 
 function doctorPanel(id){var d=id?doc(id):{id:uid(),name:'',qual:'',spec:'GP',clinic:'',addr:'',area:'',patch:dpf||'',phone:'',cls:'B',freq:'',best:'',notes:'',lat:null,lng:null,prods:[]},isNew=!id;
