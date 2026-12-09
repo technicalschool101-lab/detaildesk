@@ -171,7 +171,7 @@ function vToday(m){var d=dayView,isT=d===today(),pl=planOf(d),day=S.days[d]||{},
   if(meds.length){h+='<h2 style="margin-top:22px">Medical stores</h2><div class="list">'+meds.map(function(c){var cv=S.cvisits.filter(function(x){return x.chem===c.id&&x.date===d;})[0];
     return '<div class="item" data-chem="'+c.id+'"><div class="num" style="border-radius:8px;'+(cv?'background:var(--teal);color:#fff':'')+'">Rx</div><div style="flex:1"><div class="nm">'+esc(c.name)+'</div><div class="meta">'+esc(c.addr||'')+(cv?' · visited '+tm(cv.t):'')+'</div></div>'+
     (c.lat?'<a class="btn s" href="'+navUrl(c)+'" target="_blank" rel="noopener" data-stop>Go</a>':'')+(isT&&!cv?'<button class="btn s" data-cvisit="'+c.id+'">Mark visited</button>':'')+'</div>';}).join('')+'</div>';}
-  m.innerHTML=h;
+  m.innerHTML=h;if(!(S.impDone&&S.impDone[TERR.id])){var tb=document.createElement("div");tb.innerHTML=terrBanner();var tp=m.querySelector(".top");if(tb.firstChild&&tp)tp.parentNode.insertBefore(tb.firstChild,tp.nextSibling);terrHook();}
   $('#dpick').onchange=function(){if(this.value){dayView=this.value;render();}};
   $('#dprev').onclick=function(){dayView=addDays(dayView,-1);render();};
   $('#dnext').onclick=function(){dayView=addDays(dayView,1);render();};
@@ -552,6 +552,17 @@ function applyPlan(plan,ym,byK){if(!/^\d{4}-\d{2}$/.test(ym||''))return 0;var y=
   plan.forEach(function(x){var d=byK[nkey(x.name)];if(!d)return;var dt=new Date(mon);dt.setDate(mon.getDate()+(x.week-1)*7+(x.wd-1));if(dt.getMonth()!==mo){if(x.week>=5)return;dt.setDate(dt.getDate()+7);if(dt.getMonth()!==mo)return;}
     var ds=dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());var p=S.plans[ds]||(S.plans[ds]={type:'field',patch:'',docs:[],meds:[]});if(p.docs.indexOf(d.id)<0)p.docs.push(d.id);touched[ds]=1;});
   save(true);return Object.keys(touched).length;}
+var TERR={id:'aurangabad',file:'data/aurangabad.bin',title:'Aurangabad doctor list (108 doctors, Dec-25 calls, 24-day plan)'};
+function terrBanner(){S.impDone=S.impDone||{};if(S.impDone[TERR.id])return '';return '<div class="card" id="terrb" style="display:flex;align-items:center;gap:12px;margin-bottom:14px;border:2px solid #c2185b"><div style="flex:1"><b>Your doctor list is ready</b><div class="sm mut">'+esc(TERR.title)+'</div></div><button class="btn p" id="terrgo">Import now</button></div>';}
+function terrHook(){var b=$('#terrgo');if(!b)return;b.onclick=function(){
+  var d=document.createElement('div');d.className='dlg';d.innerHTML='<div><h3 style="margin:0 0 6px">Import doctor list</h3><p class="sm mut" style="margin:0 0 10px">Enter the import code you were given. The list is encrypted and only opens with this code.</p><input id="terrc" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX" style="width:100%;font-size:20px;letter-spacing:.12em;text-transform:uppercase"><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-x>Cancel</button><button class="btn p" data-ok>Import</button></div></div>';
+  document.body.appendChild(d);setTimeout(function(){$('#terrc').focus();},50);
+  d.onclick=function(e){if(e.target===d||e.target.hasAttribute('data-x')){d.remove();return;}if(!e.target.hasAttribute('data-ok'))return;var code=$('#terrc').value.trim().toUpperCase();if(!code)return;e.target.textContent='Opening…';
+    terrOpen(code).then(function(o){d.remove();S.impDone[TERR.id]=Date.now();importList(o);}).catch(function(err){e.target.textContent='Import';toast(err&&err.message==='net'?'Needs internet once to download the list':'Wrong code — check and try again');});};};}
+function terrOpen(code){var C=window.crypto&&crypto.subtle;if(!C)return Promise.reject(new Error('crypto'));
+  return fetch(TERR.file,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('net');return r.arrayBuffer();},function(){throw new Error('net');}).then(function(buf){var u=new Uint8Array(buf),salt=u.slice(0,16),iv=u.slice(16,28),ct=u.slice(28);
+    return C.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']).then(function(k){return C.deriveKey({name:'PBKDF2',salt:salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);})
+      .then(function(key){return C.decrypt({name:'AES-GCM',iv:iv},key,ct);}).then(function(pt){var o=JSON.parse(new TextDecoder().decode(pt));if(o.type!=='detaildesk-import')throw new Error('bad');return o;});});}
 var gpsBusy=false;
 function findGps(){if(gpsBusy)return;var L=S.doctors.filter(function(d){return !d.lat&&(d.addr||d.geo);});if(!L.length)return;if(!navigator.onLine)return toast('Needs internet');gpsBusy=true;var i=0,ok=0;toast('Finding '+L.length+' locations… keep the app open');
   (function next(){if(i>=L.length){gpsBusy=false;save(true);render();toast('Found GPS for '+ok+' of '+L.length+' doctors. Set the rest on the map in each doctor.');return;}
@@ -565,6 +576,7 @@ function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===
     '<select id="dpf" style="flex:1;min-width:140px"><option value="">All patches</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===dpf?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select>'+
     '<select id="dsf" style="flex:1;min-width:140px"><option value="">All specialties</option>'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===dsf?' selected':'')+'>'+s[1]+'</option>';}).join('')+'</select>'+
     '<select id="dsort" style="flex:1;min-width:140px">'+[['name','Sort: name'],['last','Sort: not met longest'],['time','Sort: most time']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===dsort?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>';
+  h+=terrBanner();
   if(!S.doctors.length)h+='<div class="empty">Add your doctors here: name, specialty, clinic address, patch and the products you want to detail to each.<br><br><button class="btn" id="demo">Load sample data to try the app</button></div>';
   else if(!a.length)h+='<div class="empty">No doctors match.</div>';
   h+='<div class="list">'+a.map(function(d){var s=st[d.id],due=dueIn(d);
@@ -577,7 +589,7 @@ function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===
   $('#dpf').onchange=function(){dpf=this.value;render();};$('#dsf').onchange=function(){dsf=this.value;render();};$('#dsort').onchange=function(){dsort=this.value;render();};
   $('#dnew').onclick=function(){doctorPanel(null);};if($('#demo'))$('#demo').onclick=loadDemo;
   $('#dimp').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o||o.type!=='detaildesk-import'||!o.doctors)throw 0;importList(o);}catch(e){toast('That file is not a DetailDesk doctor list');}};r.readAsText(f);};
-  if($('#dgeo'))$('#dgeo').onclick=findGps;
+  if($('#dgeo'))$('#dgeo').onclick=findGps;terrHook();
   m.onclick=function(e){var t=e.target.closest('[data-doc]');if(t)doctorPanel(t.getAttribute('data-doc'));};}
 
 function doctorPanel(id){var d=id?doc(id):{id:uid(),name:'',qual:'',spec:'GP',clinic:'',addr:'',area:'',patch:dpf||'',phone:'',cls:'B',freq:'',best:'',notes:'',lat:null,lng:null,prods:[]},isNew=!id;
