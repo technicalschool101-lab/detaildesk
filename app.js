@@ -552,7 +552,7 @@ function applyPlan(plan,ym,byK){if(!/^\d{4}-\d{2}$/.test(ym||''))return 0;var y=
   plan.forEach(function(x){var d=byK[nkey(x.name)];if(!d)return;var dt=new Date(mon);dt.setDate(mon.getDate()+(x.week-1)*7+(x.wd-1));if(dt.getMonth()!==mo){if(x.week>=5)return;dt.setDate(dt.getDate()+7);if(dt.getMonth()!==mo)return;}
     var ds=dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());var p=S.plans[ds]||(S.plans[ds]={type:'field',patch:'',docs:[],meds:[]});if(p.docs.indexOf(d.id)<0)p.docs.push(d.id);touched[ds]=1;});
   save(true);return Object.keys(touched).length;}
-var TERRS=[{id:'aurangabad',file:'data/aurangabad.bin',title:'Aurangabad doctor list (108 doctors, Dec-25 calls, 24-day plan)'},{id:'aurangabad2',file:'data/aurangabad2.bin',title:'Daily Call Tracker – 98 new Aurangabad doctors (cleaned)'}],TERR=TERRS[0];
+var TERRS=[{id:'aurangabad',file:'data/aurangabad.bin',title:'Aurangabad doctor list (108 doctors, Dec-25 calls, 24-day plan)'},{id:'aurangabad2',file:'data/aurangabad2.bin',title:'Daily Call Tracker – 88 new Aurangabad doctors (cleaned)'}],TERR=TERRS[0];
 function terrNext(){S.impDone=S.impDone||{};for(var i=0;i<TERRS.length;i++)if(!S.impDone[TERRS[i].id])return TERRS[i];return null;}
 function terrBanner(){var t=terrNext();if(!t)return '';TERR=t;return '<div class="card" id="terrb" style="display:flex;align-items:center;gap:12px;margin-bottom:14px;border:2px solid #c2185b"><div style="flex:1"><b>'+(TERR.id==='aurangabad'?'Your doctor list is ready':'New doctor list is ready')+'</b><div class="sm mut">'+esc(TERR.title)+'</div></div><button class="btn p" id="terrgo">Import now</button></div>';}
 function terrHook(){var b=$('#terrgo');if(!b)return;b.onclick=function(){
