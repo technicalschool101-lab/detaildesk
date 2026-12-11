@@ -536,13 +536,14 @@ function importList(o){var byK={};S.doctors.forEach(function(d){byK[nkey(d.name)
     if(x.sched&&!hasSched(d))d.sched=x.sched;
     if(x.notes&&(d.notes||'').indexOf(x.notes.split('\n')[0])<0)d.notes=(d.notes?d.notes+'\n':'')+x.notes;
     if(!d.prods||!d.prods.length)try{d.prods=suggest(d).slice(0,6);}catch(e){}});
+  var fix=0;(o.patch||[]).forEach(function(x){var d=byK[nkey(x.name)];if(!d)return;var ch=0;Object.keys(x.set||{}).forEach(function(k){var v=x.set[k],cur=d[k]||'';if(!v)return;if(!cur||cur===((x.old||{})[k]||'')){if(cur!==v){d[k]=v;ch=1;}}});if(x.note&&(d.notes||'').indexOf(x.note)<0){d.notes=(d.notes?d.notes+'\n':'')+x.note;ch=1;}if(ch)fix++;});
   var cK={};S.chemists.forEach(function(c){cK[nkey(c.name)]=c;});
   (o.chemists||[]).forEach(function(c){if(cK[nkey(c.name)])return;var n={id:uid(),name:c.name,owner:c.owner||'',phone:c.phone||'',addr:c.addr||'',patch:'',lat:null,lng:null,stock:[],notes:c.notes||''};S.chemists.push(n);cK[nkey(c.name)]=n;});
   var have={};S.visits.forEach(function(v){have[v.doc+'|'+v.tin]=1;});
   (o.visits||[]).forEach(function(x){var d=byK[nkey(x.name)];if(!d)return;var p=x.date.split('-'),t=new Date(+p[0],+p[1]-1,+p[2],x.h,x.m).getTime();if(have[d.id+'|'+t])return;have[d.id+'|'+t]=1;
     S.visits.push({id:uid(),doc:d.id,date:x.date,tin:t,tout:t+10*60000,loc:null,planned:[],prods:[],samples:'',fb:'',notes:'Imported call ('+(o.title||'list')+')',next:'',imp:1});vis++;});
   save(true);render();
-  var msg=add+' doctors added, '+upd+' updated, '+vis+' past calls imported.';
+  var msg=o.patch?fix+' doctors corrected / flagged. Search "Web check" or "DUPLICATE" in doctor notes.':add+' doctors added, '+upd+' updated, '+vis+' past calls imported.';
   if(o.plan&&o.plan.length){var ym=today().slice(0,7);
     var d=document.createElement('div');d.className='dlg';d.innerHTML='<div><h3 style="margin:0 0 6px">Imported</h3><p class="sm" style="margin:0 0 12px">'+esc(msg)+'</p><p style="margin:0 0 8px;font-weight:650">Also create day plans from the 24-day work plan?</p><p class="sm mut" style="margin:0 0 10px">Week 1–4 Monday–Saturday of the chosen month get the same doctors as in the plan.</p><label class="f">Month<input type="month" id="pm_m" value="'+ym+'"></label><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-x>Skip</button><button class="btn p" data-ok>Create plans</button></div></div>';
     document.body.appendChild(d);d.onclick=function(e){if(e.target.hasAttribute('data-ok')){var n=applyPlan(o.plan,$('#pm_m').value,byK);d.remove();toast(n+' days planned');render();}else if(e.target===d||e.target.hasAttribute('data-x'))d.remove();};}
@@ -552,7 +553,7 @@ function applyPlan(plan,ym,byK){if(!/^\d{4}-\d{2}$/.test(ym||''))return 0;var y=
   plan.forEach(function(x){var d=byK[nkey(x.name)];if(!d)return;var dt=new Date(mon);dt.setDate(mon.getDate()+(x.week-1)*7+(x.wd-1));if(dt.getMonth()!==mo){if(x.week>=5)return;dt.setDate(dt.getDate()+7);if(dt.getMonth()!==mo)return;}
     var ds=dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());var p=S.plans[ds]||(S.plans[ds]={type:'field',patch:'',docs:[],meds:[]});if(p.docs.indexOf(d.id)<0)p.docs.push(d.id);touched[ds]=1;});
   save(true);return Object.keys(touched).length;}
-var TERRS=[{id:'aurangabad',file:'data/aurangabad.bin',title:'Aurangabad doctor list (108 doctors, Dec-25 calls, 24-day plan)'},{id:'aurangabad2b',file:'data/aurangabad2b.bin',title:'Daily Call Tracker – 88 Aurangabad doctors (cleaned + web details)'}],TERR=TERRS[0];
+var TERRS=[{id:'aurangabad',file:'data/aurangabad.bin',title:'Aurangabad doctor list (108 doctors, Dec-25 calls, 24-day plan)'},{id:'aurangabad2b',file:'data/aurangabad2b.bin',title:'Daily Call Tracker – 88 Aurangabad doctors (cleaned + web details)'},{id:'fix1',file:'data/fix1.bin',title:'Doctor list check – corrections & duplicate flags'}],TERR=TERRS[0];
 function terrNext(){S.impDone=S.impDone||{};for(var i=0;i<TERRS.length;i++)if(!S.impDone[TERRS[i].id])return TERRS[i];return null;}
 function terrBanner(){var t=terrNext();if(!t)return '';TERR=t;return '<div class="card" id="terrb" style="display:flex;align-items:center;gap:12px;margin-bottom:14px;border:2px solid #c2185b"><div style="flex:1"><b>'+(TERR.id==='aurangabad'?'Your doctor list is ready':'New doctor list is ready')+'</b><div class="sm mut">'+esc(TERR.title)+'</div></div><button class="btn p" id="terrgo">Import now</button></div>';}
 function terrHook(){var b=$('#terrgo');if(!b)return;b.onclick=function(){
