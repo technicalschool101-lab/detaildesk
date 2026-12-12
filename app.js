@@ -1,4 +1,4 @@
-var APPV='v28';
+var APPV='v29';
 (function(){
 'use strict';
 /* ---------- storage ---------- */
@@ -776,7 +776,7 @@ function vProducts(m){var cnt={};S.visits.forEach(function(v){v.prods.forEach(fu
   m.innerHTML=h;
   $('#pq').oninput=function(){pq=this.value.toLowerCase();var p=this.selectionStart;render();var i=$('#pq');i.focus();try{i.setSelectionRange(p,p);}catch(e){}};
   $('#pf').onchange=function(){pf=this.value;render();};$('#pnew').onclick=function(){productPanel(null);};
-  $('#pall').onclick=function(){var all=[];for(var i=1;i<=61;i++)all.push({id:'va'+i,name:'Page '+i,comp:'',pages:[i]});viewer(all,0,null);};
+  $('#pall').onclick=function(){var all=[],SPL={23:[68,69,70,71,72],38:[66,67],56:[64,65,62,63]};for(var i=1;i<=61;i++)(SPL[i]||[i]).forEach(function(g){all.push({id:'va'+g,name:'Page '+g,comp:'',pages:[g]});});viewer(all,0,null);};
   m.onclick=function(e){var t=e.target.closest('[data-pi]');if(t){e.stopPropagation();return productInfo(t.getAttribute('data-pi'));}t=e.target.closest('[data-pe]');if(t){e.stopPropagation();return productPanel(t.getAttribute('data-pe'));}t=e.target.closest('[data-p]');if(t)viewer([prod(t.getAttribute('data-p'))],0,null);};}
 function productPanel(id){var p=id?prod(id):{id:'c'+uid(),name:'',comp:'',use:'',pages:[],tags:[],custom:true,img:''},isNew=!id,img=p.img;
   openPanel(isNew?'New product':esc(p.name),'<label class="f">Brand name<input id="x_name" value="'+esc(p.name)+'"></label><label class="f" style="margin-top:10px">Composition<input id="x_comp" value="'+esc(p.comp)+'"></label><label class="f" style="margin-top:10px">Indication / use<input id="x_use" value="'+esc(p.use)+'"></label>'+
