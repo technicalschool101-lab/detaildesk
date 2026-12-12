@@ -59,7 +59,7 @@ window.CATALOG = [
  ["prosartan","Prosartan","Telmisartan 40 mg","Hypertension",[56],"CARD PHY DIAB GP"],
  ["prosartan-h","Prosartan-H","Telmisartan 40 mg + Hydrochlorothiazide 12.5 mg","Stage II hypertension",[56],"CARD PHY"],
  ["prosartan-am","Prosartan AM","Telmisartan 40 mg + Amlodipine 5 mg","Hypertension needing dual therapy",[62],"CARD PHY DIAB GP"],
- ["prosartan-ct","Prosartan CT 6.25","Telmisartan 40 mg + Chlorthalidone 6.25 mg","Hypertension (ARB + long-acting diuretic)",[62],"CARD PHY GP"],
+ ["prosartan-ct","Prosartan CT 6.25","Telmisartan 40 mg + Chlorthalidone 6.25 mg","Hypertension (ARB + long-acting diuretic)",[63],"CARD PHY GP"],
  ["creatlog","Creatlog","Alpha Ketoanalogue","CKD",[57],"NEPH PHY DIAB"],
  ["ticodeep-90","Ticodeep-90","Ticagrelor 90 mg","ACS",[59],"CARD"],
  ["tosles","Tosles","Cilnidipine 10 mg","Hypertension with diabetes / CKD",[60],"CARD PHY DIAB NEPH"]

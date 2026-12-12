@@ -1,3 +1,4 @@
+var APPV='v28';
 (function(){
 'use strict';
 /* ---------- storage ---------- */
@@ -768,7 +769,7 @@ function chemPanel(id){var c=id?chem(id):{id:uid(),name:'',owner:'',phone:'',add
 var pf='',pq='';
 function vProducts(m){var cnt={};S.visits.forEach(function(v){v.prods.forEach(function(p){cnt[p]=(cnt[p]||0)+1;});});
   var a=prods().filter(function(p){return (!pf||(p.tags||[]).indexOf(pf)>=0)&&(p.name+' '+p.comp+' '+p.use).toLowerCase().indexOf(pq)>=0;});
-  var h='<div class="top"><div><div class="mut sm">'+prods().length+' products · VA-2</div><h1>Products</h1></div><span class="sp"></span><button class="btn s" id="pall">Show full VA</button><button class="btn p" id="pnew">+ Add product</button></div>'+
+  var h='<div class="top"><div><div class="mut sm">'+prods().length+' products · app '+APPV+'</div><h1>Products</h1></div><span class="sp"></span><button class="btn s" id="pall">Show full VA</button><button class="btn p" id="pnew">+ Add product</button></div>'+
     '<div class="row" style="margin-bottom:12px"><input id="pq" placeholder="Search brand, molecule or use" value="'+esc(pq)+'" style="flex:2;min-width:200px"><select id="pf" style="flex:1;min-width:160px"><option value="">For all specialties</option>'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===pf?' selected':'')+'>For '+s[1]+'</option>';}).join('')+'</select></div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">'+a.map(function(p){return '<div class="card" data-p="'+p.id+'" style="padding:0;overflow:hidden;cursor:pointer">'+(thumb(p)?'<img src="'+esc(thumb(p))+'" alt="'+esc(p.name)+'" loading="lazy" style="width:100%;aspect-ratio:1.54;object-fit:cover;display:block;border-bottom:1px solid var(--line)">':'<div style="aspect-ratio:1.54;background:var(--bg2);display:grid;place-items:center;font-weight:800;font-size:22px;color:var(--wine2)">'+esc(p.name)+'</div>')+
       '<div style="padding:10px 12px"><b>'+esc(p.name)+'</b><div class="sm mut" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(p.comp)+'</div><div class="row" style="margin-top:6px;gap:5px"><span class="chip">'+esc(p.use||'')+'</span>'+(cnt[p.id]?'<span class="chip" style="color:var(--teal)">detailed '+cnt[p.id]+'×</span>':'')+'<button class="btn s" data-pi="'+p.id+'">Info & updates</button>'+(p.custom?'<button class="btn s" data-pe="'+p.id+'">Edit</button>':'')+(S.updates.some(function(u){return u.prod===p.id;})?'<span class="chip" style="color:var(--teal)">'+S.updates.filter(function(u){return u.prod===p.id;}).length+' updates</span>':'')+'</div></div></div>';}).join('')+'</div>';
@@ -911,5 +912,6 @@ function loadDemo(){var base=LAST?[LAST.lat,LAST.lng]:[23.2599,77.4126];
 if(S.days[today()]&&S.days[today()].on)startWatch();
 Object.keys(S.days).forEach(function(k){if(k<today()&&S.days[k].on){S.days[k].on=false;if(!S.days[k].end)S.days[k].end=S.days[k].start;}});
 wake();route();
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(function(){});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){var hadSW=!!navigator.serviceWorker.controller,swR=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadSW&&!swR){swR=true;location.reload();}});
+  navigator.serviceWorker.register('sw.js').then(function(r){try{r.update();}catch(e){}document.addEventListener('visibilitychange',function(){if(!document.hidden)try{r.update();}catch(e){}});}).catch(function(){});}
 })();
