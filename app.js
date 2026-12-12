@@ -526,7 +526,10 @@ function dayPlanPanel(ds,after){var pl=S.plans[ds]?JSON.parse(JSON.stringify(S.p
   reopen();}
 
 /* ---------- Plan day: sortable call list ---------- */
-var pbF={q:'',meet:true,due:false,spec:'',cls:'',area:'',patch:'',sort:'time'};
+var pbF={q:'',meet:true,due:false,spec:'',cls:'',area:'',patch:'',sort:'time',tw:'',tf:'',tt:''};
+var TWIN={am:['00:00','12:00','Morning (before 12)'],noon:['12:00','16:00','Afternoon (12–4 pm)'],eve:['16:00','23:59','Evening (after 4 pm)']};
+function timeIn(d,a,b){var s=d.sched;if(!s||!s.from)return false;var f=hmMin(s.from),t=s.to?hmMin(s.to):f+60;return f<hmMin(b)&&t>hmMin(a);}
+function twRange(tw,tf,tt){if(tw==='custom')return (tf||tt)?[tf||'00:00',tt||'23:59']:null;return TWIN[tw]?TWIN[tw].slice(0,2):null;}
 function docArea(d){return (d.area||'').trim();}
 function planDay(ds,after){var base=S.plans[ds]?JSON.parse(JSON.stringify(S.plans[ds])):{type:'field',patch:'',docs:[],meds:[]};
   var sel=base.docs.filter(function(id){return !!doc(id);}),f=pbF,wd=pdate(ds).toLocaleDateString('en-IN',{weekday:'long'});
@@ -534,7 +537,7 @@ function planDay(ds,after){var base=S.plans[ds]?JSON.parse(JSON.stringify(S.plan
   function ago(d){var s=docStats(d.id);return s.last?daysAgo(s.last.date):9999;}
   function cand(){var q=f.q.toLowerCase();return S.doctors.filter(function(d){if(sel.indexOf(d.id)>=0)return false;
       if(f.meet&&meetsOn(d,ds)!==true)return false;if(f.due&&dueIn(d)>=0)return false;if(f.spec&&d.spec!==f.spec)return false;if(f.cls&&d.cls!==f.cls)return false;
-      if(f.area&&docArea(d)!==f.area)return false;if(f.patch&&d.patch!==f.patch)return false;
+      if(f.area&&docArea(d)!==f.area)return false;if(f.patch&&d.patch!==f.patch)return false;var R=twRange(f.tw,f.tf,f.tt);if(R&&!timeIn(d,R[0],R[1]))return false;
       return !q||(d.name+' '+(d.clinic||'')+' '+(d.addr||'')+' '+docArea(d)).toLowerCase().indexOf(q)>=0;})
     .sort(function(a,b){if(f.sort==='time')return tkey(a).localeCompare(tkey(b))||a.name.localeCompare(b.name);if(f.sort==='due')return dueIn(a)-dueIn(b);if(f.sort==='ago')return ago(b)-ago(a);
       if(f.sort==='area')return (docArea(a)+(a.addr||'')).localeCompare(docArea(b)+(b.addr||''));if(f.sort==='cls')return (a.cls||'Z').localeCompare(b.cls||'Z')||tkey(a).localeCompare(tkey(b));return a.name.localeCompare(b.name);});}
@@ -551,6 +554,8 @@ function planDay(ds,after){var base=S.plans[ds]?JSON.parse(JSON.stringify(S.plan
     h+='<div class="sec">Add doctors · '+c.length+' shown</div>'+
       '<input id="pbq" placeholder="Search name, clinic, address" value="'+esc(f.q)+'" style="margin-bottom:8px">'+
       '<div class="row" style="margin-bottom:8px"><button class="chip pbt'+(f.meet?' on':'')+'" data-tg="meet">Meets on '+wd+'</button><button class="chip pbt'+(f.due?' on':'')+'" data-tg="due">Due / overdue</button></div>'+
+      '<div class="row" style="margin-bottom:8px;align-items:center"><span class="sm mut" style="font-weight:600">🕒 Meeting time</span>'+[['','Any time'],['am','Morning'],['noon','Afternoon'],['eve','Evening'],['custom','Custom']].map(function(x){return '<button class="chip pbt'+(f.tw===x[0]?' on':'')+'" data-tw="'+x[0]+'">'+x[1]+'</button>';}).join('')+
+      (f.tw==='custom'?'<input type="time" id="pbtf" value="'+esc(f.tf)+'" style="width:auto"><span class="sm mut">to</span><input type="time" id="pbtt" value="'+esc(f.tt)+'" style="width:auto">':'')+'</div>'+
       '<div class="row" style="margin-bottom:8px">'+
       '<select id="pbspec" style="flex:1;min-width:120px">'+opts(SPECS.map(function(s){return [s[0],s[1]];}),f.spec,'All specialties')+'</select>'+
       '<select id="pbcls" style="flex:1;min-width:90px">'+opts([['A','Class A'],['B','Class B'],['C','Class C']],f.cls,'All classes')+'</select>'+
@@ -565,7 +570,9 @@ function planDay(ds,after){var base=S.plans[ds]?JSON.parse(JSON.stringify(S.plan
   function refresh(keepQ){var b=$('#ovbd'),y=b.scrollTop;b.innerHTML=body();mount(b);b.scrollTop=y;if(keepQ){var i=$('#pbq');i.focus();try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}}}
   function mount(b){$('#pbq').oninput=function(){f.q=this.value;refresh(true);};
     ['spec','cls','area','patch','sort'].forEach(function(k){var el=$('#pb'+k);if(el)el.onchange=function(){f[k]=this.value;refresh();};});
-    b.onclick=function(e){var t=e.target.closest('[data-add],[data-up],[data-dn],[data-rm],[data-tg],[data-so],button');if(!t)return;var id;
+    ['tf','tt'].forEach(function(k){var el=$('#pb'+k);if(el)el.onchange=function(){f[k]=this.value;refresh();};});
+    b.onclick=function(e){var t=e.target.closest('[data-add],[data-up],[data-dn],[data-rm],[data-tg],[data-tw],[data-so],button');if(!t)return;var id;
+      if(t.hasAttribute('data-tw')){f.tw=t.getAttribute('data-tw');refresh();return;}
       if((id=t.getAttribute('data-add'))){sel.push(id);refresh();}
       else if((id=t.getAttribute('data-rm'))){sel.splice(sel.indexOf(id),1);refresh();}
       else if((id=t.getAttribute('data-up'))||(id=t.getAttribute('data-dn'))){var i=sel.indexOf(id),to=i+(t.hasAttribute('data-up')?-1:1);if(to>=0&&to<sel.length){sel.splice(i,1);sel.splice(to,0,id);}refresh();}
@@ -585,9 +592,10 @@ function dragList(L,done){var drag=null;
 /* =========================================================
    DOCTORS
    ========================================================= */
-var dq='',dpf='',dsf='',dsort='name',dF={cls:'',area:'',day:'',status:'',data:'',src:''},dMore=false;
+var dq='',dpf='',dsf='',dsort='name',dF={cls:'',area:'',day:'',status:'',data:'',src:'',time:''},dMore=false;
 function docPass(d){var f=dF;if(f.cls&&d.cls!==f.cls)return false;if(f.area&&docArea(d)!==f.area)return false;
   if(f.day!==''&&!(hasSched(d)&&d.sched.days.indexOf(+f.day)>=0))return false;
+  if(f.time){var R=twRange(f.time);if(R&&!timeIn(d,R[0],R[1]))return false;}
   if(f.status){var st=docStats(d.id),due=dueIn(d);if(f.status==='over'&&!(st.last&&due<0))return false;if(f.status==='week'&&!(st.last&&due>=0&&due<=7))return false;if(f.status==='never'&&st.last)return false;if(f.status==='month'&&!(st.last&&st.last.date.slice(0,7)===today().slice(0,7)))return false;if(f.status==='notmonth'&&st.last&&st.last.date.slice(0,7)===today().slice(0,7))return false;}
   if(f.data){var n=d.notes||'';if(f.data==='nogps'&&d.lat)return false;if(f.data==='nophone'&&d.phone)return false;if(f.data==='nosched'&&hasSched(d))return false;if(f.data==='noqual'&&d.qual)return false;if(f.data==='noaddr'&&d.addr)return false;if(f.data==='noprod'&&d.prods&&d.prods.length)return false;if(f.data==='check'&&!/DUPLICATE|Web check|Check:/.test(n))return false;}
   if(f.src){var n2=d.notes||'';if(f.src==='trk'&&n2.indexOf('Daily Call Tracker')<0)return false;if(f.src==='akn'&&!/Dr code:|Dec-2025 calls|Apr-26 plan|Attached medical/.test(n2))return false;if(f.src==='man'&&/Daily Call Tracker|Dr code:|Dec-2025 calls|Apr-26 plan/.test(n2))return false;}
@@ -642,13 +650,14 @@ function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===
     '<div class="row" style="margin-bottom:12px"><input id="dq" placeholder="Search name, clinic, area" value="'+esc(dq)+'" style="flex:2;min-width:200px">'+
     '<select id="dpf" style="flex:1;min-width:140px"><option value="">All patches</option>'+S.patches.map(function(p){return '<option value="'+p.id+'"'+(p.id===dpf?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select>'+
     '<select id="dsf" style="flex:1;min-width:140px"><option value="">All specialties</option>'+SPECS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===dsf?' selected':'')+'>'+s[1]+'</option>';}).join('')+'</select>'+
-    '<select id="dsort" style="flex:1;min-width:140px">'+[['name','Sort: name'],['last','Sort: not met longest'],['due','Sort: most overdue'],['meet','Sort: meeting time'],['area','Sort: area / address'],['cls','Sort: class A→C'],['spec','Sort: specialty'],['time','Sort: most time spent']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===dsort?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>'+(function(){var areas={};S.doctors.forEach(function(d){if(docArea(d))areas[docArea(d)]=1;});var nAct=['cls','area','day','status','data','src'].filter(function(k){return dF[k]!=='';}).length;
+    '<select id="dsort" style="flex:1;min-width:140px">'+[['name','Sort: name'],['last','Sort: not met longest'],['due','Sort: most overdue'],['meet','Sort: meeting time'],['area','Sort: area / address'],['cls','Sort: class A→C'],['spec','Sort: specialty'],['time','Sort: most time spent']].map(function(o){return '<option value="'+o[0]+'"'+(o[0]===dsort?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>'+(function(){var areas={};S.doctors.forEach(function(d){if(docArea(d))areas[docArea(d)]=1;});var nAct=['cls','area','day','time','status','data','src'].filter(function(k){return dF[k]!=='';}).length;
     var op=function(id,list,val,all){return '<select id="'+id+'" style="flex:1;min-width:140px"><option value="">'+all+'</option>'+list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';};
     return '<div class="row" style="margin:-4px 0 10px"><button class="chip dft'+(dMore||nAct?' on':'')+'" id="dmore">⚙ More filters'+(nAct?' ('+nAct+')':'')+'</button><span class="sm mut" style="flex:1">'+a.length+' of '+S.doctors.length+' shown</span>'+(nAct||dq||dpf||dsf?'<button class="btn s" id="dclear">Clear filters</button>':'')+'</div>'+
     (dMore?'<div class="card" style="margin-bottom:12px;padding:12px"><div class="row">'+
       op('fcls',[['A','Class A'],['B','Class B'],['C','Class C']],dF.cls,'All classes')+
       op('farea',Object.keys(areas).sort().map(function(x){return [x,x];}),dF.area,'All areas / cities')+
       op('fday',[[1,'Meets Monday'],[2,'Meets Tuesday'],[3,'Meets Wednesday'],[4,'Meets Thursday'],[5,'Meets Friday'],[6,'Meets Saturday'],[0,'Meets Sunday']],dF.day,'Any meeting day')+
+      op('ftime',[['am','Morning (before 12)'],['noon','Afternoon (12–4 pm)'],['eve','Evening (after 4 pm)']],dF.time,'Any meeting time')+
       '</div><div class="row" style="margin-top:8px">'+
       op('fstatus',[['over','Overdue'],['week','Due in next 7 days'],['never','Never met'],['month','Met this month'],['notmonth','Not met this month']],dF.status,'Any visit status')+
       op('fdata',[['nogps','No GPS location'],['nophone','No phone'],['nosched','No meeting day'],['noqual','No qualification'],['noaddr','No address'],['noprod','No products planned'],['check','Needs check (duplicate / web)']],dF.data,'Any data')+
@@ -665,8 +674,8 @@ function vDoctors(m){var a=S.doctors.filter(function(d){return (!dpf||d.patch===
   m.innerHTML=h;
   $('#dq').oninput=function(){dq=this.value.toLowerCase();var p=this.selectionStart;render();var i=$('#dq');i.focus();try{i.setSelectionRange(p,p);}catch(e){}};
   $('#dpf').onchange=function(){dpf=this.value;render();};
-  $('#dmore').onclick=function(){dMore=!dMore;render();};if($('#dclear'))$('#dclear').onclick=function(){dq='';dpf='';dsf='';dF={cls:'',area:'',day:'',status:'',data:'',src:''};render();};
-  [['fcls','cls'],['farea','area'],['fday','day'],['fstatus','status'],['fdata','data'],['fsrc','src']].forEach(function(x){var el=$('#'+x[0]);if(el)el.onchange=function(){dF[x[1]]=this.value;render();};});$('#dsf').onchange=function(){dsf=this.value;render();};$('#dsort').onchange=function(){dsort=this.value;render();};
+  $('#dmore').onclick=function(){dMore=!dMore;render();};if($('#dclear'))$('#dclear').onclick=function(){dq='';dpf='';dsf='';dF={cls:'',area:'',day:'',status:'',data:'',src:'',time:''};render();};
+  [['fcls','cls'],['farea','area'],['fday','day'],['ftime','time'],['fstatus','status'],['fdata','data'],['fsrc','src']].forEach(function(x){var el=$('#'+x[0]);if(el)el.onchange=function(){dF[x[1]]=this.value;render();};});$('#dsf').onchange=function(){dsf=this.value;render();};$('#dsort').onchange=function(){dsort=this.value;render();};
   $('#dnew').onclick=function(){doctorPanel(null);};if($('#demo'))$('#demo').onclick=loadDemo;
   $('#dimp').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o||o.type!=='detaildesk-import'||!o.doctors)throw 0;importList(o);}catch(e){toast('That file is not a DetailDesk doctor list');}};r.readAsText(f);};
   if($('#dgeo'))$('#dgeo').onclick=findGps;terrHook();

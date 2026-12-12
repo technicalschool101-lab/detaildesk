@@ -44,7 +44,7 @@ window.REFS={
  keto2:PM(42884607,'Ketoanalogues of essential amino acids in chronic kidney disease: from biochemical rationale to conditions for clinical effectiveness','Nutrients. 2026;18(19):3157'),
  cilnidipine:PM(38881084,'Cilnidipine, a dual L/N-type Ca2+ channel blocker in hypertension management: a review','J Assoc Physicians India. 2024;72(4):54-58'),
  cilnirenal:PM(36110460,'Renal function in hypertensive patients receiving cilnidipine and L-type calcium channel blockers: a meta-analysis','Cureus. 2022'),
- ccb:SP(18775,'Calcium Channel Blockers')
+ ccb:SP(18775,'Calcium Channel Blockers'),amlo:SP(17466,'Amlodipine'),chlor:SP(57164,'Chlorthalidone')
 };
 /* org = body regions highlighted on the 2D map; site = where it acts; target = molecular target */
 function M(org,site,target,steps){return {org:org,site:site,target:target,steps:steps};}
@@ -273,6 +273,16 @@ window.MOAREF={
   ['Telmisartan blocks AT1 receptors.',['arb']],
   ['Hydrochlorothiazide inhibits Na-Cl reabsorption in the distal tubule.',['hctz']],
   ['Complementary mechanisms give greater BP reduction.',['arbhctz']]]),
+ 'prosartan-am':M(['vessel','heart'],'Blood vessels (arterial smooth muscle)','AT1 receptor; L-type Ca²⁺ channel',[
+  ['Angiotensin II acts on AT1 receptors to constrict vessels and raise BP.',['arb']],
+  ['Telmisartan blocks AT1 receptors.',['arb']],
+  ['Amlodipine blocks L-type calcium channels, relaxing arterial smooth muscle.',['amlo','ccb']],
+  ['Amlodipine half-life of 30–50 h supports once-daily dosing.',['amlo']]]),
+ 'prosartan-ct':M(['vessel','kidney'],'Blood vessels; distal convoluted tubule','AT1 receptor; Na-Cl co-transporter',[
+  ['Angiotensin II acts on AT1 receptors to raise BP.',['arb']],
+  ['Telmisartan blocks AT1 receptors.',['arb']],
+  ['Chlorthalidone inhibits the Na-Cl symporter in the distal convoluted tubule.',['chlor']],
+  ['Chlorthalidone is a first-line diuretic for hypertension (ACC/AHA 2017).',['chlor']]]),
  'creatlog':M(['kidney','blood'],'Body tissues; kidney','Transamination of keto-acids',[
   ['In CKD, nitrogen waste (urea) accumulates.',['keto','keto2']],
   ['Keto-analogues are nitrogen-free precursors of essential amino acids.',['keto2']],
@@ -291,4 +301,4 @@ window.FDA={'rejudeep-nt':['pregabalin','nortriptyline'],'celiclave-625':['amoxi
  'nitrodeep':['nitrofurantoin'],'acidlow-dsr':['rabeprazole'],'deepacid-o':['sucralfate'],'stoolday':['lactulose'],'ursodeep':['ursodiol'],'impraliv-sp':['diclofenac potassium','acetaminophen'],'dhpl-650':['acetaminophen'],'dhpl-1000':['acetaminophen'],
  'caremon-lc':['levocetirizine','montelukast'],'caremon-xt':['terbutaline','guaifenesin'],'pulmodeep':['acetylcysteine'],'caremon-cp':['phenylephrine','diphenhydramine'],'fondastop-c':['ofloxacin','itraconazole','clobetasol propionate'],
  'dobudeep-sr':['progesterone'],'dhpl-let':['letrozole'],'dhpl-e2':['estradiol valerate'],'gliplite':['glimepiride','metformin'],'metvilda':['metformin'],'vogdeep-r':['repaglinide'],'dg-turn-m':['dapagliflozin and metformin'],
- 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol']};
+ 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-am':['telmisartan and amlodipine'],'prosartan-ct':['telmisartan and chlorthalidone'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol']};

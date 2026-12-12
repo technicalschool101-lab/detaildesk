@@ -91,6 +91,8 @@ var I={
  aspirin:{n:'Aspirin (low dose)',c:'Antiplatelet',h:'Irreversibly blocks platelet COX-1, cutting thromboxane A2 for the platelet’s life.',o:'vessel',t:'Platelet COX-1',e:'Less clotting',fx:'block',r:['aspirin','antiplatelet']},
  ticagrelor:{n:'Ticagrelor',c:'Reversible P2Y12 inhibitor',h:'Binds the P2Y12 receptor directly (no activation needed) to stop ADP-driven platelet clumping.',o:'vessel',t:'P2Y12 receptor',e:'Less clotting',fx:'block',r:['ticagrelor','platelet']},
  telmisartan:{n:'Telmisartan',c:'Angiotensin receptor blocker',h:'Blocks AT1 receptors so angiotensin II cannot constrict vessels or retain salt.',o:'vessel',t:'AT1 receptor',e:'BP lowered',fx:'block',r:['arb']},
+ amlodipine:{n:'Amlodipine',c:'Dihydropyridine calcium-channel blocker',h:'Blocks L-type calcium channels in arterial smooth muscle, relaxing vessels; half-life 30–50 h allows once-daily control.',o:'vessel',t:'L-type Ca²⁺ channel',e:'Vessels relax',fx:'block',r:['amlo','ccb']},
+ chlorthalidone:{n:'Chlorthalidone',c:'Thiazide-like diuretic',h:'Blocks the Na-Cl co-transporter in the distal convoluted tubule; long-acting, so BP control lasts beyond 24 h.',o:'kidney',t:'Na-Cl co-transporter',e:'Salt & water out',fx:'flush',r:['chlor']},
  hctz:{n:'Hydrochlorothiazide',c:'Thiazide diuretic',h:'Blocks the Na-Cl co-transporter in the distal tubule, increasing salt and water loss.',o:'kidney',t:'Na-Cl co-transporter',e:'Salt & water out',fx:'flush',r:['hctz','arbhctz']},
  ketoanalogue:{n:'Keto-analogues',c:'Essential amino-acid analogues',h:'Converted to amino acids by taking up nitrogen, so protein needs are met with less urea for the kidney.',o:'kidney',t:'Urea load',e:'Kidney spared',fx:'feed',r:['keto','keto2']},
  cilnidipine:{n:'Cilnidipine',c:'L/N-type calcium-channel blocker',h:'Relaxes arteries (L-type) and damps sympathetic nerve endings (N-type), lowering BP without reflex fast heart rate.',o:'vessel',t:'L & N Ca²⁺ channels',e:'BP lowered',fx:'block',r:['cilnidipine','cilnirenal','ccb']}
@@ -147,6 +149,8 @@ var D={
  'rosedeep-gold':{i:['rosuvastatin','clopidogrel','aspirin'],w:'Lower LDL plus dual antiplatelet protection.'},
  'prosartan':{i:['telmisartan'],w:'Blocks angiotensin II to lower blood pressure.'},
  'prosartan-h':{i:['telmisartan','hctz'],w:'ARB plus thiazide: two complementary BP mechanisms.'},
+ 'prosartan-am':{i:['telmisartan','amlodipine'],w:'ARB plus calcium-channel blocker: blocks angiotensin II and relaxes arteries.'},
+ 'prosartan-ct':{i:['telmisartan','chlorthalidone'],w:'ARB plus long-acting thiazide-like diuretic: two complementary BP mechanisms.'},
  'creatlog':{i:['ketoanalogue'],w:'Protein nutrition with less nitrogen load for the kidney.'},
  'ticodeep-90':{i:['ticagrelor'],w:'Fast, reversible P2Y12 blockade.'},
  'tosles':{i:['cilnidipine'],w:'Dual L/N calcium-channel blockade.'}
