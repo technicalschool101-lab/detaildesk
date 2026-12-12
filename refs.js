@@ -44,7 +44,9 @@ window.REFS={
  keto2:PM(42884607,'Ketoanalogues of essential amino acids in chronic kidney disease: from biochemical rationale to conditions for clinical effectiveness','Nutrients. 2026;18(19):3157'),
  cilnidipine:PM(38881084,'Cilnidipine, a dual L/N-type Ca2+ channel blocker in hypertension management: a review','J Assoc Physicians India. 2024;72(4):54-58'),
  cilnirenal:PM(36110460,'Renal function in hypertensive patients receiving cilnidipine and L-type calcium channel blockers: a meta-analysis','Cureus. 2022'),
- ccb:SP(18775,'Calcium Channel Blockers'),amlo:SP(17466,'Amlodipine'),chlor:SP(57164,'Chlorthalidone')
+ ccb:SP(18775,'Calcium Channel Blockers'),amlo:SP(17466,'Amlodipine'),chlor:SP(57164,'Chlorthalidone'),
+ ivabradine:SP(41577,'Ivabradine'),fenofibrate:SP(66,'Fenofibrate'),fibrate:NBK('NBK538508','Fibric Acid Antilipemic Agents'),febuxostat:SP(37707,'Febuxostat'),duloxetine:SP(20751,'Duloxetine'),
+ nicorandil:['Vasodilator therapy: nitrates and nicorandil','Tarkin JM, Kaski JC. Cardiovasc Drugs Ther. 2016;30(4):367-78','https://pmc.ncbi.nlm.nih.gov/articles/PMC5658472/']
 };
 /* org = body regions highlighted on the 2D map; site = where it acts; target = molecular target */
 function M(org,site,target,steps){return {org:org,site:site,target:target,steps:steps};}
@@ -288,6 +290,76 @@ window.MOAREF={
   ['Keto-analogues are nitrogen-free precursors of essential amino acids.',['keto2']],
   ['They are transaminated to amino acids, using up nitrogen.',['keto2']],
   ['Used with a low-protein diet to reduce uraemic load while keeping nutrition.',['keto','keto2']]]),
+ 'prosartan-mt':M(['vessel','heart'],'Blood vessels; heart','AT1 receptor; β1-adrenergic receptor',[
+  ['Angiotensin II and sympathetic drive both raise BP.',['arb','b1']],
+  ['Telmisartan blocks AT1 receptors.',['arb']],
+  ['Metoprolol blocks cardiac β1 receptors, slowing heart rate and lowering output.',['metoprolol','b1']],
+  ['Complementary mechanisms lower BP and myocardial oxygen demand.',['metoprolol']]]),
+ 'prosartan-trio':M(['vessel','heart'],'Blood vessels; sympathetic nerve endings; heart','AT1 receptor; L/N-type Ca²⁺ channels; β1 receptor',[
+  ['Telmisartan blocks AT1 receptors.',['arb']],
+  ['Cilnidipine blocks L-type (vessel) and N-type (nerve) calcium channels.',['cilnidipine']],
+  ['Metoprolol blocks cardiac β1 receptors and slows heart rate.',['metoprolol']],
+  ['Three mechanisms together lower BP further.',['arb','ccb','b1']]]),
+ 'rosedeep-10':M(['liver','vessel'],'Liver','HMG-CoA reductase',[
+  ['The liver makes cholesterol via HMG-CoA reductase.',['statins']],
+  ['Rosuvastatin inhibits HMG-CoA reductase.',['rosuvastatin']],
+  ['Liver cells raise LDL receptors and clear LDL from blood.',['statins']],
+  ['Lower LDL reduces atherosclerotic risk.',['statins']]]),
+ 'rosedeep-f10':M(['liver','vessel'],'Liver; plasma lipoproteins','HMG-CoA reductase; PPAR-α',[
+  ['Rosuvastatin inhibits HMG-CoA reductase and lowers LDL.',['rosuvastatin']],
+  ['Fenofibrate activates PPAR-α.',['fenofibrate','fibrate']],
+  ['Lipoprotein lipase rises; triglyceride-rich particles are cleared and HDL rises.',['fenofibrate']],
+  ['Fenofibrate is preferred over gemfibrozil when combined with a statin.',['fibrate']]]),
+ 'rosedeep-a':M(['liver','vessel','heart'],'Liver; platelets','HMG-CoA reductase; COX-1',[
+  ['Plaque narrows arteries and platelets aggregate on it.',['platelet','statins']],
+  ['Rosuvastatin lowers LDL cholesterol.',['rosuvastatin','statins']],
+  ['Aspirin irreversibly inhibits platelet COX-1, reducing thromboxane A2.',['aspirin','antiplatelet']],
+  ['Lower LDL and less platelet aggregation reduce thrombotic events.',['antiplatelet','statins']]]),
+ 'toriflow':M(['kidney'],'Thick ascending loop of Henle','NKCC2 transporter',[
+  ['In heart failure and oedema the kidney retains salt and water.',['loop']],
+  ['Torsemide inhibits the Na-K-2Cl (NKCC2) co-transporter.',['torsemide','loop']],
+  ['Salt and water are excreted.',['torsemide']],
+  ['Oedema and blood pressure fall.',['torsemide']]]),
+ 'toriflow-md':M(['kidney'],'Thick ascending loop of Henle','NKCC2 transporter',[
+  ['In heart failure and oedema the kidney retains salt and water.',['loop']],
+  ['Torsemide inhibits the Na-K-2Cl (NKCC2) co-transporter.',['torsemide','loop']],
+  ['Salt and water are excreted.',['torsemide']],
+  ['Oedema and blood pressure fall.',['torsemide']]]),
+ 'ivakam-5':M(['heart'],'Sinoatrial node','HCN channel (If current)',[
+  ['The If "funny" current sets the pacemaker rate of the SA node.',['ivabradine']],
+  ['Ivabradine selectively blocks the If channel.',['ivabradine']],
+  ['Heart rate falls without loss of contractility.',['ivabradine']],
+  ['Longer diastole improves coronary filling and lowers oxygen demand.',['ivabradine']]]),
+ 'nicokam':M(['vessel','heart'],'Coronary and peripheral arteries; veins','K-ATP channel; guanylate cyclase',[
+  ['In angina, myocardial oxygen demand exceeds supply.',['nicorandil']],
+  ['Nicorandil opens K-ATP channels, relaxing arteries.',['nicorandil']],
+  ['Its nitrate group releases NO, relaxing veins.',['nicorandil']],
+  ['Reduced pre-load and after-load plus coronary dilation relieve angina.',['nicorandil']]]),
+ 'febuxadeep-40':M(['liver','joint','blood'],'Liver; tissues','Xanthine oxidase',[
+  ['Purines are converted to uric acid by xanthine oxidase.',['febuxostat']],
+  ['Febuxostat inhibits xanthine oxidase.',['febuxostat']],
+  ['Serum uric acid falls.',['febuxostat']],
+  ['Urate crystals dissolve over time and gout flares decrease.',['febuxostat']]]),
+ 'vogdeep-gm1':M(['pancreas','gut','liver'],'Pancreatic β-cells; small intestine; liver','KATP channel; α-glucosidase; AMPK',[
+  ['Glimepiride closes β-cell KATP channels and releases insulin.',['glimepiride','sulfonylureas']],
+  ['Voglibose inhibits intestinal α-glucosidase, slowing carbohydrate absorption.',['agi']],
+  ['Metformin reduces hepatic glucose output.',['metformin']],
+  ['Fasting and post-meal glucose both fall.',['metformin','agi']]]),
+ 'vogdeep-gm2':M(['pancreas','gut','liver'],'Pancreatic β-cells; small intestine; liver','KATP channel; α-glucosidase; AMPK',[
+  ['Glimepiride closes β-cell KATP channels and releases insulin.',['glimepiride','sulfonylureas']],
+  ['Voglibose inhibits intestinal α-glucosidase, slowing carbohydrate absorption.',['agi']],
+  ['Metformin reduces hepatic glucose output.',['metformin']],
+  ['Fasting and post-meal glucose both fall.',['metformin','agi']]]),
+ 'dg-turn':M(['kidney','heart'],'Proximal tubule of kidney','SGLT2 transporter',[
+  ['SGLT2 reabsorbs most filtered glucose in the proximal tubule.',['sglt2']],
+  ['Dapagliflozin inhibits SGLT2.',['sglt2']],
+  ['Glucose and sodium are excreted in urine.',['sglt2']],
+  ['Glucose, weight and BP fall; heart and kidney outcomes improve.',['sglt2']]]),
+ 'rejudeep-d':M(['nerve','spine'],'Dorsal root & spinal cord','α2δ subunit; SERT / NET',[
+  ['Damaged nerves fire excessively and send pain signals.',['pregabalin']],
+  ['Pregabalin binds α2δ and reduces excitatory neurotransmitter release.',['pregabalin']],
+  ['Duloxetine blocks serotonin and noradrenaline re-uptake.',['duloxetine']],
+  ['Descending inhibitory pathways damp pain in the dorsal horn.',['duloxetine']]]),
  'tosles':M(['vessel','kidney','heart'],'Vascular smooth muscle; sympathetic nerve endings','L-type and N-type Ca²⁺ channels',[
   ['Calcium entry through L-type channels contracts vascular smooth muscle.',['ccb']],
   ['Cilnidipine blocks both L-type and N-type calcium channels.',['cilnidipine']],
@@ -301,4 +373,4 @@ window.FDA={'rejudeep-nt':['pregabalin','nortriptyline'],'celiclave-625':['amoxi
  'nitrodeep':['nitrofurantoin'],'acidlow-dsr':['rabeprazole'],'deepacid-o':['sucralfate'],'stoolday':['lactulose'],'ursodeep':['ursodiol'],'impraliv-sp':['diclofenac potassium','acetaminophen'],'dhpl-650':['acetaminophen'],'dhpl-1000':['acetaminophen'],
  'caremon-lc':['levocetirizine','montelukast'],'caremon-xt':['terbutaline','guaifenesin'],'pulmodeep':['acetylcysteine'],'caremon-cp':['phenylephrine','diphenhydramine'],'fondastop-c':['ofloxacin','itraconazole','clobetasol propionate'],
  'dobudeep-sr':['progesterone'],'dhpl-let':['letrozole'],'dhpl-e2':['estradiol valerate'],'gliplite':['glimepiride','metformin'],'metvilda':['metformin'],'vogdeep-r':['repaglinide'],'dg-turn-m':['dapagliflozin and metformin'],
- 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-am':['telmisartan and amlodipine'],'prosartan-ct':['telmisartan and chlorthalidone'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol']};
+ 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-am':['telmisartan and amlodipine'],'prosartan-ct':['telmisartan and chlorthalidone'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol'],'prosartan-mt':['telmisartan','metoprolol succinate'],'prosartan-trio':['telmisartan','metoprolol succinate'],'rosedeep-10':['rosuvastatin'],'rosedeep-f10':['rosuvastatin','fenofibrate'],'rosedeep-a':['rosuvastatin','aspirin'],'toriflow':['torsemide'],'toriflow-md':['torsemide'],'ivakam-5':['ivabradine'],'febuxadeep-40':['febuxostat'],'vogdeep-gm1':['glimepiride','metformin'],'vogdeep-gm2':['glimepiride','metformin'],'dg-turn':['dapagliflozin'],'rejudeep-d':['pregabalin','duloxetine']};
