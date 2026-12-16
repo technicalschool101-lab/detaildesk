@@ -66,7 +66,7 @@ window.CATALOG = [
  ["prosartan-mt","Prosartan MT","Telmisartan 40 mg + Metoprolol 25 mg","Hypertension with high heart rate / CAD",[73],"CARD PHY GP"],
  ["prosartan-trio","Prosartan Trio","Cilnidipine 10 mg + Metoprolol 25 mg + Telmisartan 40 mg","Hypertension uncontrolled on two drugs",[74],"CARD PHY DIAB"],
  ["rosedeep-10","Rosedeep-10","Rosuvastatin 10 mg","Dyslipidaemia",[75],"CARD PHY DIAB GP"],
- ["rosedeep-f10","Rosedeep F10","Fenofibrate + Rosuvastatin 10 mg","Mixed dyslipidaemia",[76],"CARD PHY DIAB"],
+ ["rosedeep-f10","Rosedeep F10","Fenofibrate 160 mg + Rosuvastatin 10 mg","Mixed dyslipidaemia",[76],"CARD PHY DIAB"],
  ["rosedeep-a","Rosedeep A","Rosuvastatin 20 mg + Aspirin 75 mg","Secondary prevention of CAD / stroke",[77],"CARD PHY NEURO DIAB"],
  ["toriflow","Toriflow","Torsemide 10 mg","Oedema,hypertension",[78],"CARD PHY NEPH GP"],
  ["toriflow-md","Toriflow MD","Torsemide 5 mg mouth dissolving","Oedema,hypertension (easy to take)",[79],"CARD PHY NEPH GP"],

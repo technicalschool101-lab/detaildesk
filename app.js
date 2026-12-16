@@ -1,4 +1,4 @@
-var APPV='v30';
+var APPV='v31';
 (function(){
 'use strict';
 /* ---------- storage ---------- */
