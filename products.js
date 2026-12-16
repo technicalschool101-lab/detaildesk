@@ -77,7 +77,7 @@ window.CATALOG = [
  ["vogdeep-gm2","Vogdeep GM2","Glimepiride 2 mg + Voglibose 0.3 mg + Metformin 500 mg","Type 2 diabetes",[84],"DIAB PHY GP"],
  ["dg-turn","DG Turn","Dapagliflozin 10 mg","Type 2 diabetes,heart failure,CKD",[85],"DIAB CARD PHY NEPH"],
  ["rejudeep-d","Rejudeep-D","Pregabalin SR 75 mg + Duloxetine 30 mg","Diabetic neuropathic pain",[86],"DIAB NEURO PHY ORTHO"],
- ["dhpl-p","DHPL-P","Paracetamol Paediatric Oral Suspension IP (bubblegum flavour)","Fever & pain in children",[87],"PAED GP PHY"],
+ ["dhpl-p","DHPL-P","Paracetamol 240 mg / 5 ml Paediatric Oral Suspension IP (bubblegum flavour)","Fever & pain in children",[87],"PAED GP PHY"],
  ["deepacid","Deepacid","Sucralfate Oral Suspension 200 ml","Peptic ulcer,gastritis",[88],"GASTRO PHY GP"],
  ["deepcharge-kit","Deepcharge-Kit","EPA,DHA,CoQ10 300 mg,Resveratrol,Glutathione,Astaxanthin,L-Carnitine Tartrate,L-Arginine & Selenium","Antioxidant & cardio-metabolic support",[89],"CARD DIAB PHY GYN"],
  ["deepcharge-zero","Deepcharge Zero Sachet","Multivitamin,Multiminerals,Amino Acids with Taurine & Ginseng Extract","Cardiac & diabetic wellness",[90],"CARD DIAB PHY GP"]
