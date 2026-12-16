@@ -44,7 +44,7 @@ window.REFS={
  keto2:PM(42884607,'Ketoanalogues of essential amino acids in chronic kidney disease: from biochemical rationale to conditions for clinical effectiveness','Nutrients. 2026;18(19):3157'),
  cilnidipine:PM(38881084,'Cilnidipine, a dual L/N-type Ca2+ channel blocker in hypertension management: a review','J Assoc Physicians India. 2024;72(4):54-58'),
  cilnirenal:PM(36110460,'Renal function in hypertensive patients receiving cilnidipine and L-type calcium channel blockers: a meta-analysis','Cureus. 2022'),
- ccb:SP(18775,'Calcium Channel Blockers'),amlo:SP(17466,'Amlodipine'),chlor:SP(57164,'Chlorthalidone'),
+ ccb:SP(18775,'Calcium Channel Blockers'),amlo:SP(17466,'Amlodipine'),chlor:SP(57164,'Chlorthalidone'),arni:SP(41513,'Sacubitril-Valsartan'),paradigm:PM(25176015,'Angiotensin-neprilysin inhibition versus enalapril in heart failure (PARADIGM-HF)','N Engl J Med. 2014;371(11):993-1004'),
  ivabradine:SP(41577,'Ivabradine'),fenofibrate:SP(66,'Fenofibrate'),fibrate:NBK('NBK538508','Fibric Acid Antilipemic Agents'),febuxostat:SP(37707,'Febuxostat'),duloxetine:SP(20751,'Duloxetine'),
  nicorandil:['Vasodilator therapy: nitrates and nicorandil','Tarkin JM, Kaski JC. Cardiovasc Drugs Ther. 2016;30(4):367-78','https://pmc.ncbi.nlm.nih.gov/articles/PMC5658472/']
 };
@@ -380,6 +380,11 @@ window.MOAREF={
   ['Lycopene quenches singlet oxygen, a damaging reactive oxygen species.',['lycopene']],
   ['Antioxidants neutralise free radicals.',['lycopene2']],
   ['Taurine, ginseng and amino acids: as per company literature.',[P]]]),
+ 'valbutril':M(['heart','vessel','kidney'],'Heart, blood vessels and kidney','Neprilysin; AT1 receptor',[
+  ['In heart failure, RAAS activation drives vasoconstriction, salt retention and remodelling.',['arni']],
+  ['Sacubitril inhibits neprilysin, so natriuretic peptides persist – vasodilation and natriuresis.',['arni']],
+  ['Valsartan blocks AT1 receptors, countering the angiotensin II rise from neprilysin inhibition.',['arni']],
+  ['PARADIGM-HF: fewer cardiovascular deaths and heart-failure hospitalisations than enalapril.',['paradigm']]]),
  'tosles':M(['vessel','kidney','heart'],'Vascular smooth muscle; sympathetic nerve endings','L-type and N-type Ca²⁺ channels',[
   ['Calcium entry through L-type channels contracts vascular smooth muscle.',['ccb']],
   ['Cilnidipine blocks both L-type and N-type calcium channels.',['cilnidipine']],
@@ -393,4 +398,4 @@ window.FDA={'rejudeep-nt':['pregabalin','nortriptyline'],'celiclave-625':['amoxi
  'nitrodeep':['nitrofurantoin'],'acidlow-dsr':['rabeprazole'],'deepacid-o':['sucralfate'],'stoolday':['lactulose'],'ursodeep':['ursodiol'],'impraliv-sp':['diclofenac potassium','acetaminophen'],'dhpl-650':['acetaminophen'],'dhpl-1000':['acetaminophen'],
  'caremon-lc':['levocetirizine','montelukast'],'caremon-xt':['terbutaline','guaifenesin'],'pulmodeep':['acetylcysteine'],'caremon-cp':['phenylephrine','diphenhydramine'],'fondastop-c':['ofloxacin','itraconazole','clobetasol propionate'],
  'dobudeep-sr':['progesterone'],'dhpl-let':['letrozole'],'dhpl-e2':['estradiol valerate'],'gliplite':['glimepiride','metformin'],'metvilda':['metformin'],'vogdeep-r':['repaglinide'],'dg-turn-m':['dapagliflozin and metformin'],
- 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-am':['telmisartan and amlodipine'],'prosartan-ct':['telmisartan and chlorthalidone'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol'],'prosartan-mt':['telmisartan','metoprolol succinate'],'prosartan-trio':['telmisartan','metoprolol succinate'],'rosedeep-10':['rosuvastatin'],'rosedeep-f10':['rosuvastatin','fenofibrate'],'rosedeep-a':['rosuvastatin','aspirin'],'toriflow':['torsemide'],'toriflow-md':['torsemide'],'ivakam-5':['ivabradine'],'febuxadeep-40':['febuxostat'],'vogdeep-gm1':['glimepiride','metformin'],'vogdeep-gm2':['glimepiride','metformin'],'dg-turn':['dapagliflozin'],'rejudeep-d':['pregabalin','duloxetine'],'dhpl-p':['acetaminophen'],'deepacid':['sucralfate']};
+ 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-am':['telmisartan and amlodipine'],'prosartan-ct':['telmisartan and chlorthalidone'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol'],'prosartan-mt':['telmisartan','metoprolol succinate'],'prosartan-trio':['telmisartan','metoprolol succinate'],'rosedeep-10':['rosuvastatin'],'rosedeep-f10':['rosuvastatin','fenofibrate'],'rosedeep-a':['rosuvastatin','aspirin'],'toriflow':['torsemide'],'toriflow-md':['torsemide'],'ivakam-5':['ivabradine'],'febuxadeep-40':['febuxostat'],'vogdeep-gm1':['glimepiride','metformin'],'vogdeep-gm2':['glimepiride','metformin'],'dg-turn':['dapagliflozin'],'rejudeep-d':['pregabalin','duloxetine'],'dhpl-p':['acetaminophen'],'deepacid':['sucralfate'],'valbutril':['sacubitril and valsartan']};

@@ -80,5 +80,6 @@ window.CATALOG = [
  ["dhpl-p","DHPL-P","Paracetamol 240 mg / 5 ml Paediatric Oral Suspension IP (bubblegum flavour)","Fever & pain in children",[87],"PAED GP PHY"],
  ["deepacid","Deepacid","Sucralfate Oral Suspension 200 ml","Peptic ulcer,gastritis",[88],"GASTRO PHY GP"],
  ["deepcharge-kit","Deepcharge-Kit","EPA,DHA,CoQ10 300 mg,Resveratrol,Glutathione,Astaxanthin,L-Carnitine Tartrate,L-Arginine & Selenium","Antioxidant & cardio-metabolic support",[89],"CARD DIAB PHY GYN"],
- ["deepcharge-zero","Deepcharge Zero Sachet","Multivitamin,Multiminerals,Amino Acids with Taurine & Ginseng Extract","Cardiac & diabetic wellness",[90],"CARD DIAB PHY GP"]
+ ["deepcharge-zero","Deepcharge Zero Sachet","Multivitamin,Multiminerals,Amino Acids with Taurine & Ginseng Extract","Cardiac & diabetic wellness",[90],"CARD DIAB PHY GP"],
+ ["valbutril","Valbutril","Sacubitril + Valsartan","Heart failure (HFrEF)",[91],"CARD PHY"]
 ].map(function(r){return {id:r[0],name:r[1],comp:r[2],use:r[3],pages:r[4],tags:r[5].split(" ")};});

@@ -96,6 +96,8 @@ var I={
  nicorandil:{n:'Nicorandil',c:'K-ATP channel opener with nitrate action',h:'Opens K-ATP channels to relax arteries and releases nitric oxide to relax veins – reducing both after-load and pre-load.',o:'vessel',t:'K-ATP channel; guanylate cyclase',e:'Vessels relax',fx:'relax',r:['nicorandil']},
  febuxostat:{n:'Febuxostat',c:'Xanthine oxidase inhibitor',h:'Blocks xanthine oxidase, the enzyme that turns purines into uric acid, so blood uric acid falls.',o:'liver',t:'Xanthine oxidase',e:'Uric acid lowered',fx:'block',r:['febuxostat']},
  duloxetine:{n:'Duloxetine',c:'SNRI',h:'Blocks re-uptake of serotonin and noradrenaline, strengthening descending spinal pathways that damp pain signals.',o:'spine',t:'SERT / NET',e:'Pain gate closes',fx:'block',r:['duloxetine']},
+ valsartan:{n:'Valsartan',c:'Angiotensin II receptor blocker',h:'Blocks AT1 receptors so angiotensin II cannot constrict vessels or drive salt retention and cardiac remodelling.',o:'vessel',t:'AT1 receptor',e:'RAAS blocked',fx:'block',r:['arni','arb']},
+ sacubitril:{n:'Sacubitril',c:'Neprilysin inhibitor',h:'Blocks neprilysin, the enzyme that breaks down natriuretic peptides, so their vasodilating and salt-excreting effects last longer.',o:'heart',t:'Neprilysin',e:'Natriuretic peptides ↑',fx:'boost',r:['arni']},
  amlodipine:{n:'Amlodipine',c:'Dihydropyridine calcium-channel blocker',h:'Blocks L-type calcium channels in arterial smooth muscle, relaxing vessels; half-life 30–50 h allows once-daily control.',o:'vessel',t:'L-type Ca²⁺ channel',e:'Vessels relax',fx:'block',r:['amlo','ccb']},
  chlorthalidone:{n:'Chlorthalidone',c:'Thiazide-like diuretic',h:'Blocks the Na-Cl co-transporter in the distal convoluted tubule; long-acting, so BP control lasts beyond 24 h.',o:'kidney',t:'Na-Cl co-transporter',e:'Salt & water out',fx:'flush',r:['chlor']},
  hctz:{n:'Hydrochlorothiazide',c:'Thiazide diuretic',h:'Blocks the Na-Cl co-transporter in the distal tubule, increasing salt and water loss.',o:'kidney',t:'Na-Cl co-transporter',e:'Salt & water out',fx:'flush',r:['hctz','arbhctz']},
@@ -176,6 +178,7 @@ var D={
  'deepacid':{i:['sucralfate'],w:'Coats the ulcer and shields it from acid while it heals.'},
  'deepcharge-kit':{i:['antiox','carnitine','lycopene'],w:'Antioxidants and CoQ10 protect cells; carnitine and arginine support energy and blood flow.'},
  'deepcharge-zero':{i:['multivit','carnitine','lycopene','antiox'],w:'Vitamins, minerals, amino acids and antioxidants support heart and metabolic wellness.'},
+ 'valbutril':{i:['sacubitril','valsartan'],w:'Boosts the heart’s own protective peptides while blocking angiotensin II.'},
  'tosles':{i:['cilnidipine'],w:'Dual L/N calcium-channel blockade.'}
 };
 window.MOAPPT={has:function(id){return !!D[id];},deck:function(id){return D[id];},ing:function(k){return I[k];},m1:function(k){return M1[k];}};
