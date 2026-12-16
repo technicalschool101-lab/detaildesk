@@ -172,6 +172,10 @@ var D={
  'vogdeep-gm2':{i:['glimepiride','voglibose','metformin'],w:'More insulin, slower carb absorption, less glucose from the liver.'},
  'dg-turn':{i:['dapagliflozin'],w:'Glucose passes out through the kidney.'},
  'rejudeep-d':{i:['pregabalin','duloxetine'],w:'Calms over-active nerves and strengthens the spinal pain gate.'},
+ 'dhpl-p':{i:['paracetamol'],w:'Central fever and pain relief, gentle on the stomach.'},
+ 'deepacid':{i:['sucralfate'],w:'Coats the ulcer and shields it from acid while it heals.'},
+ 'deepcharge-kit':{i:['antiox','carnitine','lycopene'],w:'Antioxidants and CoQ10 protect cells; carnitine and arginine support energy and blood flow.'},
+ 'deepcharge-zero':{i:['multivit','carnitine','lycopene','antiox'],w:'Vitamins, minerals, amino acids and antioxidants support heart and metabolic wellness.'},
  'tosles':{i:['cilnidipine'],w:'Dual L/N calcium-channel blockade.'}
 };
 window.MOAPPT={has:function(id){return !!D[id];},deck:function(id){return D[id];},ing:function(k){return I[k];},m1:function(k){return M1[k];}};

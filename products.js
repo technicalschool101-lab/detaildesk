@@ -17,7 +17,7 @@ window.CATALOG = [
  ["cazodep-xt","Cazodep-XT","Ferrous Ascorbate 100 mg + Folic Acid 1.5 mg + Elemental Zinc 22.5 mg","Hematinic",[9,44],"GYN GP PHY"],
  ["cazodep-syp","Syp Cazodep Iron Tonic","Iron tonic with Pyridoxine, Nicotinamide, Vit B12, Zinc, Lysine, Folic acid","Anaemia, weakness",[10],"GP PHY GYN PED"],
  ["celiclave-625","DHPL-CV 625","Amoxicillin 500 mg + Clavulanic Acid 125 mg","Antibiotic",[11],"GP PHY ENT SURG DENT"],
- ["deepoxime","Deepoxime","Cefuroxime Axetil 500 mg","Antibiotic",[12],"GP PHY SURG ENT"],
+ ["deepoxime","Deepoxime","Cefuroxime Axetil 250 / 500 mg","Antibiotic",[12],"GP PHY SURG ENT"],
  ["floradeep","Floradeep","Prebiotic & Probiotic Tablets","Gut flora / vaginal flora",[13,40],"GP PHY GYN GASTRO"],
  ["acidlow-dsr","Acidlow DSR","Rabeprazole 20 mg + Domperidone 30 mg (SR)","GERD, dyspepsia",[14],"GP PHY GASTRO ORTHO"],
  ["deepacid-o","Deepacid O","Sucralfate 1 g + Oxetacaine 20 mg / 10 ml","Ulcer, gastritis",[15],"GP PHY GASTRO"],
@@ -76,5 +76,9 @@ window.CATALOG = [
  ["vogdeep-gm1","Vogdeep GM1","Glimepiride 1 mg + Voglibose 0.3 mg + Metformin 500 mg","Type 2 diabetes",[83],"DIAB PHY GP"],
  ["vogdeep-gm2","Vogdeep GM2","Glimepiride 2 mg + Voglibose 0.3 mg + Metformin 500 mg","Type 2 diabetes",[84],"DIAB PHY GP"],
  ["dg-turn","DG Turn","Dapagliflozin 10 mg","Type 2 diabetes,heart failure,CKD",[85],"DIAB CARD PHY NEPH"],
- ["rejudeep-d","Rejudeep-D","Pregabalin SR 75 mg + Duloxetine 30 mg","Diabetic neuropathic pain",[86],"DIAB NEURO PHY ORTHO"]
+ ["rejudeep-d","Rejudeep-D","Pregabalin SR 75 mg + Duloxetine 30 mg","Diabetic neuropathic pain",[86],"DIAB NEURO PHY ORTHO"],
+ ["dhpl-p","DHPL-P","Paracetamol Paediatric Oral Suspension IP (bubblegum flavour)","Fever & pain in children",[87],"PAED GP PHY"],
+ ["deepacid","Deepacid","Sucralfate Oral Suspension 100 ml","Peptic ulcer,gastritis",[88],"GASTRO PHY GP"],
+ ["deepcharge-kit","Deepcharge-Kit","EPA,DHA,CoQ10 300 mg,Resveratrol,Glutathione,Astaxanthin,L-Carnitine Tartrate,L-Arginine & Selenium","Antioxidant & cardio-metabolic support",[89],"CARD DIAB PHY GYN"],
+ ["deepcharge-zero","Deepcharge Zero Sachet","Multivitamin,Multiminerals,Amino Acids with Taurine & Ginseng Extract","Cardiac & diabetic wellness",[90],"CARD DIAB PHY GP"]
 ].map(function(r){return {id:r[0],name:r[1],comp:r[2],use:r[3],pages:r[4],tags:r[5].split(" ")};});

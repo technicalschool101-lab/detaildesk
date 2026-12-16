@@ -360,6 +360,26 @@ window.MOAREF={
   ['Pregabalin binds α2δ and reduces excitatory neurotransmitter release.',['pregabalin']],
   ['Duloxetine blocks serotonin and noradrenaline re-uptake.',['duloxetine']],
   ['Descending inhibitory pathways damp pain in the dorsal horn.',['duloxetine']]]),
+ 'dhpl-p':M(['brain'],'Brain (hypothalamus)','Central COX',[
+  ['Infection raises prostaglandins in the brain, resetting the temperature set-point.',['acetaminophen']],
+  ['Paracetamol reduces prostaglandin production centrally.',['acetaminophen']],
+  ['Fever and pain fall without stomach irritation.',['acetaminophen']],
+  ['Dose by weight: 10–15 mg/kg every 4–6 hours.',['acetaminophen']]]),
+ 'deepacid':M(['stomach'],'Stomach and duodenal lining','Ulcer base',[
+  ['Acid and pepsin attack an ulcer or inflamed mucosa.',['sucralfate']],
+  ['Sucralfate forms a viscous protective barrier that binds to the ulcer base.',['sucralfate']],
+  ['The barrier shields the ulcer from acid, pepsin and bile while it heals.',['sucralfate']],
+  ['Very little is absorbed; it acts locally.',['sucralfate']]]),
+ 'deepcharge-kit':M(['blood','heart'],'All body cells (oxidative stress)','Reactive oxygen species; mitochondria',[
+  ['Reactive oxygen species damage cell membranes, proteins and DNA (oxidative stress).',['lycopene2']],
+  ['Antioxidants neutralise free radicals before they injure the cell.',['lycopene2']],
+  ['Coenzyme Q10 carries electrons in the mitochondrial energy chain.',['coq10']],
+  ['Omega-3, carnitine and arginine: reference pending (add from company literature).',[P]]]),
+ 'deepcharge-zero':M(['blood','heart'],'All body cells','Reactive oxygen species; micronutrient stores',[
+  ['Oxidative stress rises in heart disease and diabetes.',['lycopene2']],
+  ['Lycopene quenches singlet oxygen, a damaging reactive oxygen species.',['lycopene']],
+  ['Antioxidants neutralise free radicals.',['lycopene2']],
+  ['Taurine, ginseng and amino acids: as per company literature.',[P]]]),
  'tosles':M(['vessel','kidney','heart'],'Vascular smooth muscle; sympathetic nerve endings','L-type and N-type Ca²⁺ channels',[
   ['Calcium entry through L-type channels contracts vascular smooth muscle.',['ccb']],
   ['Cilnidipine blocks both L-type and N-type calcium channels.',['cilnidipine']],
@@ -373,4 +393,4 @@ window.FDA={'rejudeep-nt':['pregabalin','nortriptyline'],'celiclave-625':['amoxi
  'nitrodeep':['nitrofurantoin'],'acidlow-dsr':['rabeprazole'],'deepacid-o':['sucralfate'],'stoolday':['lactulose'],'ursodeep':['ursodiol'],'impraliv-sp':['diclofenac potassium','acetaminophen'],'dhpl-650':['acetaminophen'],'dhpl-1000':['acetaminophen'],
  'caremon-lc':['levocetirizine','montelukast'],'caremon-xt':['terbutaline','guaifenesin'],'pulmodeep':['acetylcysteine'],'caremon-cp':['phenylephrine','diphenhydramine'],'fondastop-c':['ofloxacin','itraconazole','clobetasol propionate'],
  'dobudeep-sr':['progesterone'],'dhpl-let':['letrozole'],'dhpl-e2':['estradiol valerate'],'gliplite':['glimepiride','metformin'],'metvilda':['metformin'],'vogdeep-r':['repaglinide'],'dg-turn-m':['dapagliflozin and metformin'],
- 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-am':['telmisartan and amlodipine'],'prosartan-ct':['telmisartan and chlorthalidone'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol'],'prosartan-mt':['telmisartan','metoprolol succinate'],'prosartan-trio':['telmisartan','metoprolol succinate'],'rosedeep-10':['rosuvastatin'],'rosedeep-f10':['rosuvastatin','fenofibrate'],'rosedeep-a':['rosuvastatin','aspirin'],'toriflow':['torsemide'],'toriflow-md':['torsemide'],'ivakam-5':['ivabradine'],'febuxadeep-40':['febuxostat'],'vogdeep-gm1':['glimepiride','metformin'],'vogdeep-gm2':['glimepiride','metformin'],'dg-turn':['dapagliflozin'],'rejudeep-d':['pregabalin','duloxetine']};
+ 'toriflow-s':['torsemide','spironolactone'],'deepmet-xl':['metoprolol succinate'],'rosedeep-gold':['rosuvastatin','clopidogrel','aspirin'],'ticodeep-90':['ticagrelor'],'prosartan':['telmisartan'],'prosartan-am':['telmisartan and amlodipine'],'prosartan-ct':['telmisartan and chlorthalidone'],'prosartan-h':['telmisartan and hydrochlorothiazide'],'deep-d3-nano':['cholecalciferol'],'prosartan-mt':['telmisartan','metoprolol succinate'],'prosartan-trio':['telmisartan','metoprolol succinate'],'rosedeep-10':['rosuvastatin'],'rosedeep-f10':['rosuvastatin','fenofibrate'],'rosedeep-a':['rosuvastatin','aspirin'],'toriflow':['torsemide'],'toriflow-md':['torsemide'],'ivakam-5':['ivabradine'],'febuxadeep-40':['febuxostat'],'vogdeep-gm1':['glimepiride','metformin'],'vogdeep-gm2':['glimepiride','metformin'],'dg-turn':['dapagliflozin'],'rejudeep-d':['pregabalin','duloxetine'],'dhpl-p':['acetaminophen'],'deepacid':['sucralfate']};
